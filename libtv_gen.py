@@ -31,9 +31,28 @@ import hashlib, json, os, subprocess, threading, time, urllib.request
 CLI = os.path.expanduser("~/.libtv/libtv")
 DOMAINS = "liblib.art,liblib.tv,liblib.cloud"
 # ★CLI 和 MCP 的 modelName 不一样:star-video2 在 CLI 里叫 "Seedance 2.0 VIP",MCP 里叫 "Seedance 2.0"
-DEFAULT_MODELS = {"libtv": "Seedance 2.0 VIP", "libtv25": "Seedance 2.5"}
-MODEL_ENV = {"libtv": "DAIHUO_LIBTV_MODEL", "libtv25": "DAIHUO_LIBTV25_MODEL"}
-MAX_DUR = {"libtv": 15, "libtv25": 30}
+DEFAULT_MODELS = {
+    "libtv": "Seedance 2.0 VIP",
+    "libtv25": "Seedance 2.5",
+    "libtv_flash": "Seedance 2.5 Flash",
+    "kling4": "Kling 4.0",
+    "magi2": "MAGI-2",
+}
+MODEL_ENV = {
+    "libtv": "DAIHUO_LIBTV_MODEL",
+    "libtv25": "DAIHUO_LIBTV25_MODEL",
+    "libtv_flash": "DAIHUO_LIBTV_FLASH_MODEL",
+    "kling4": "DAIHUO_KLING4_MODEL",
+    "magi2": "DAIHUO_MAGI2_MODEL",
+}
+MAX_DUR = {"libtv": 15, "libtv25": 30, "libtv_flash": 15, "kling4": 30, "magi2": 30}
+ALLOWED_RES = {
+    "libtv": ("480p", "720p"),
+    "libtv25": ("480p", "720p"),
+    "libtv_flash": ("480p", "720p"),
+    "kling4": ("480p", "720p"),
+    "magi2": ("720p", "1080p"),
+}
 _lock = threading.Lock()          # 画布创建、素材查重、上传都要串行:并发会传出重名节点
 _nodes = {}                       # 画布 uuid -> 已知节点名
 
@@ -117,8 +136,11 @@ class Leg:
         self.model = os.environ.get(MODEL_ENV[leg], DEFAULT_MODELS[leg])
 
     def _node(self, mode, refs, prompt, duration, resolution, ratio, sound):
-        if resolution not in ("480p", "720p"):
-            raise ValueError(f"LibTV 腿只跑 480p/720p,收到 {resolution}")
+        allowed = ALLOWED_RES.get(self.leg, ("480p", "720p"))
+        if self.leg == "magi2" and resolution == "720p":
+            resolution = "1080p"  # MAGI-2 仅 1080p 且单价低于 Seedance 720p
+        if resolution not in allowed:
+            raise ValueError(f"LibTV {self.leg} 仅放行 {allowed},收到 {resolution}")
         d = int(round(float(duration)))
         if d > MAX_DUR[self.leg]:
             raise ValueError(f"{self.model} 单段上限 {MAX_DUR[self.leg]} 秒,收到 {d}")

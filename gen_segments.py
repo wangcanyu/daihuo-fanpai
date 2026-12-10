@@ -59,18 +59,15 @@ def fit_duration_to_audio(seg, audio_dir):
 
 
 def fit_duration_talking(seg):
-    """★talking(音画同出)段没有 wav 可量:按台词 spoken 字数估时长。
-    语速系数 ~3.4 字/秒(09-21 全talking片实测:模型带句间停顿,真实 3.5-4.0 字/秒;
-    原估 4.2 偏快,6/6 段语音溢出裁剪点被截尾——宁多勿少,多要的尾帧 assemble 裁掉)。
-    数字先按读法展开再数字数(898→八百九十八 算 5 字,与真实念出来的时长对应)。
-    clamp [4,15](mmh3 原生 duration 上下限);只上调不下调,与 fit_duration_to_audio 同哲学。"""
+    """talking(音画同出)段无外部 wav 时,按台词字数粗估时长(默认上限 30s)。"""
     dlg = (seg.get("dialogue") or "").strip()
     if not dlg:
         return
-    from word_align import strip_anchors, normalize    # 复用台本层,别抄
-    spoken = strip_anchors(dlg, seg["seg"])[0]
-    n = len(normalize(spoken))          # 去标点空白、数字转读法后的真实字数
-    est = max(4, min(15, math.ceil(n / 3.4)))
+    import dualtext
+    spoken = dualtext.speech(dlg)
+    clean = re.sub(r"[\s，。！？、；：\"'‘’“”（）()\[\]【】,.!?;:\-—…]", "", spoken)
+    n = len(clean)
+    est = max(4, min(30, math.ceil(n / 3.4)))
     if est > seg["duration"]:
         print(f"  [时长/talking] 台词{n}字 ≈{n/3.4:.1f}s > 规划{seg['duration']}s → 生成时长调为 {est}s")
         seg["duration"] = est
@@ -233,37 +230,26 @@ def _i2v_anchor(seg):
     return a
 
 
+LIBTV_LEGS = ("libtv", "libtv25", "libtv_flash", "kling4", "magi2")
+
+
 def _load_backend(name):
-    if name == "ark":
-        import ark_gen as m; return m         # 火山Ark(i2v/t2v,按token计费,省CLI积分)
-    if name == "xyq":
-        import xyq_gen as m; return m         # 小云雀(pippit-tool-cli,独立credits池)
-    if name == "rh":
-        import rh_gen as m; return m          # RunningHub海螺h3(渠道价¥0.48/秒,已被 mmh3 取代)
-    if name == "mmh3":
-        import mmh3_gen as m; return m        # MiniMax H3 官方规范(秘塔渠道 768P¥0.09/秒,base_url可换)
-    if name in ("libtv", "libtv25"):
-        import libtv_gen as m; return m.Leg(name)   # LibTV 画布(Seedance 2.0 / 2.5,积分计费)
+    if name in LIBTV_LEGS:
+        import libtv_gen as m; return m.Leg(name)
     return None
 
 
-# 已验证支持并发提交的后端。★即梦【不在此列】:CLI 通道账号级并发上限=1,
-# 多提一条就 ret=1310 ExceedConcurrencyLimit(换 --session 也没用,08-09 穷举过);
-# RH 海螺 h3 实测 3 段同时提交全接受、完成间隔仅17-23秒=真并行。
-# ark/xyq 未测并发,保守按 1 处理,验过再加进来。
-CONCURRENT_BACKENDS = {"rh", "mmh3", "libtv", "libtv25"}   # mmh3 并发未实测,首次批量前先探(失败不计费);libtv 11-05 run8 五路并发实跑过
-ALT_VIDEO_REF = ("mmh3", "libtv", "libtv25")   # 能带参考视频的替代腿
-ALT_MULTI_IMAGE = ("mmh3", "rh", "libtv", "libtv25")   # i2v 段能吃多张图的替代腿
+CONCURRENT_BACKENDS = set(LIBTV_LEGS)
+ALT_VIDEO_REF = LIBTV_LEGS
+ALT_MULTI_IMAGE = LIBTV_LEGS
 
 
 def _vref(seg, use_name):
-    """深度动作参考在替代腿里只有 mmh3 能带(content 数组吃 video);其他腿带不了就响亮报,不静默丢。
-    ★H3 读得懂深度图但只按"有哪些动作"重演,节奏/景别不跟(10-09 戊组)—— 要逐帧跟走即梦。"""
     if not seg.get("video_ref"):
         return {}
     if use_name in ALT_VIDEO_REF:
         return {"videos": [seg["video_ref"]]}
-    raise ValueError(f"{seg['seg']}: 挂了深度动作参考,但 {use_name} 腿不支持视频参考 —— 改走即梦或 mmh3")
+    raise ValueError(f"{seg['seg']}: 挂了参考视频,但 {use_name} 腿不支持")
 
 
 def _gen_alt(seg, use, use_name, clips_dir, audio_dir, res="720p"):
@@ -317,42 +303,34 @@ def _gen_alt(seg, use, use_name, clips_dir, audio_dir, res="720p"):
         return {"seg": name, "error": f"{type(e).__name__}: {e}"}
 
 
-# ★leg → (后端, 即梦档位) 的派发表。plan_segments --by-leg 会给每段打 leg 标记。
-LEG_DISPATCH = {"mmh3": ("mmh3", None), "rh": ("rh", None),
-                "libtv": ("libtv", None), "libtv25": ("libtv25", None),
-                "jimeng": (None, "seedance2.0_vip"), "jimeng25": (None, "seedance2.5")}
+LEG_DISPATCH = {
+    "libtv": ("libtv", None),
+    "libtv25": ("libtv25", None),
+    "libtv_flash": ("libtv_flash", None),
+    "kling4": ("kling4", None),
+    "magi2": ("magi2", None),
+    "jimeng": (None, "seedance2.0_vip"),
+    "jimeng25": (None, "seedance2.5"),
+}
 
 
-def run(plan_path, clips_dir, audio_dir, only, dry, i2v_backend="jimeng", mm_backend="jimeng",
+def run(plan_path, clips_dir, audio_dir, only, dry, i2v_backend="libtv_flash", mm_backend="libtv_flash",
         jimeng_model=None, jimeng_res="720p", concurrency=1, alt_res="720p", auto_leg=False,
-        jimeng_via="jimeng"):
+        jimeng_via="libtv"):
     segs = json.load(open(plan_path))
     os.makedirs(clips_dir, exist_ok=True)
     if only:
         segs = [s for s in segs if s["seg"] in only]
     if jimeng_via == "libtv":
-        # ★即梦 CLI 不可用时整体改道:同是 Seedance,段里的 jimeng/jimeng25 标记不用动
         LEG_DISPATCH.update({"jimeng": ("libtv", None), "jimeng25": ("libtv25", None)})
     alt = _load_backend(i2v_backend)
     mm_alt = _load_backend(mm_backend)
-    _tk = [s["seg"] for s in segs if s.get("talking")]
-    if _tk and mm_backend not in ("rh", "mmh3"):
-        # ★talking 段只有 H3 会自己开口;落到即梦就是"不给音频的口播段" —— 出无声片白扣积分。
-        #   不自动改派:H3 走钱包计费,要用户显式给 --mm-backend 才算同意
-        raise SystemExit(f"[gen] {_tk} 是 talking(音画同出)段,只能走 H3:加 --mm-backend mmh3")
-    if mm_backend in ("rh", "mmh3"):
-        print("[gen][⚠] 口播段走海螺h3:①提示词里【不能】有台词原文/价格词(审查只审文本,会拒稿;"
-              "★talking 音画同出段除外——故意内嵌台词、不给参考音频,见 h3_prompt 硬规①) "
-              "②首片请跑 qc_lipsync.py 帧级验收口型(talking 段跑 qc_talking.py) ③钱包计费,确认用户已同意")
     if auto_leg:
         from collections import Counter
         c = Counter(s.get("leg", "?") for s in segs)
         print(f"[gen] 按腿自动派发: {dict(c)}", flush=True)
     jm = jimeng_model or JIMENG_MODEL
-    if not jm.endswith("_vip") and jm != "seedance2.5":
-        print(f"[gen][⚠] 即梦档位={jm} 是非VIP慢速档 —— 实测排队15小时+仍未出片且占死并发槽,"
-              f"已判死。除非你确认槽位空闲且不赶时间,否则请用 seedance2.0_vip", flush=True)
-    else:
+    if i2v_backend == "jimeng" or mm_backend == "jimeng":
         print(f"[gen] 即梦档位={jm}", flush=True)
     # ★并发调度:走替代后端且该后端已验证支持并发 → 线程池;即梦段永远串行(通道限流=1)
     todo = [s for s in segs if not os.path.exists(os.path.join(clips_dir, f"{s['seg']}.mp4"))]
@@ -501,27 +479,23 @@ if __name__ == "__main__":
     ap.add_argument("--clips", default="./clips")
     ap.add_argument("--audio-dir", default=None)
     ap.add_argument("--only", default=None, help="逗号分隔段名,如 S1,S3")
-    ap.add_argument("--i2v-backend", choices=["jimeng", "ark", "xyq", "rh", "mmh3", "libtv", "libtv25"], default="jimeng",
-                    help="image2video段后端: jimeng(积分池) / ark(火山按token) / xyq(小云雀) / "
-                         "mmh3(★MiniMax H3官方规范,秘塔渠道768P¥0.09/秒) / rh(同模型但渠道价¥0.48/秒,已被mmh3取代)")
-    ap.add_argument("--mm-backend", choices=["jimeng", "rh", "mmh3", "libtv", "libtv25"], default="jimeng",
-                    help="口播段后端: jimeng(积分池,产品形体锚定最准) / mmh3(★H3最便宜,平面印刷图案强) / rh(同模型贵5倍)")
+    _BACKENDS = ["libtv_flash", "libtv25", "libtv", "kling4", "magi2", "jimeng"]
+    ap.add_argument("--i2v-backend", choices=_BACKENDS, default="libtv_flash",
+                    help="纯画面段后端(默认 libtv_flash = Seedance 2.5 Flash)")
+    ap.add_argument("--mm-backend", choices=_BACKENDS, default="libtv_flash",
+                    help="口播/多图段后端(默认 libtv_flash = Seedance 2.5 Flash)")
     ap.add_argument("--jimeng-model", default=None,
-                    help=f"即梦档位,默认 {JIMENG_MODEL}(14积分/秒)。"
-                         "★非VIP seedance2.0 虽便宜43%%但排队实测15小时+且占死槽位,已判死;"
-                         "seedance2.5=26积分/秒、时长上限30s,只用于物理动作难的镜")
+                    help=f"即梦 CLI 备腿档位,默认 {JIMENG_MODEL}")
     ap.add_argument("--jimeng-res", default="720p",
-                    help="即梦分辨率,默认720p。1080p/4k 仅 seedance2.0_vip 支持")
+                    help="即梦分辨率,默认720p")
     ap.add_argument("--concurrency", type=int, default=1,
-                    help="并发提交段数(默认1串行)。★只对已验证支持并发的后端生效(目前 rh);"
-                         "即梦 CLI 通道账号级限流=1,多提必 ret=1310,换 session 也没用")
+                    help="并发提交段数(默认1;LibTV 腿支持并发)")
     ap.add_argument("--alt-res", default="720p",
-                    help="替代后端的分辨率(rh: 720p→768P ¥0.48/秒 / 2k ¥0.77/秒)")
-    ap.add_argument("--jimeng-via", choices=["jimeng", "libtv"], default="jimeng",
-                    help="配合 --auto-leg:把 jimeng/jimeng25 段改走 LibTV(Seedance 2.0/2.5,积分计费)")
+                    help="LibTV 后端分辨率(默认720p;magi2 自动1080p)")
+    ap.add_argument("--jimeng-via", choices=["libtv", "jimeng"], default="libtv",
+                    help="配合 --auto-leg:把 jimeng/jimeng25 段改走 LibTV(默认)")
     ap.add_argument("--auto-leg", action="store_true",
-                    help="★按每段的 leg 字段自动派发后端(需 plan_segments --by-leg 先打标)。"
-                         "package_text→mmh3 / hero_real→即梦2.0vip / 人审标 jimeng25→2.5")
+                    help="按每段的 leg 字段自动派发后端")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     __import__("config").guard_args(a, "gen_segments")   # 输出不许落进 skill 目录(project.py init 建项目文件夹)

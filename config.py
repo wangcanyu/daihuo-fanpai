@@ -131,21 +131,8 @@ def ark_key_status():
         return (False, str(e))
 
 
-def xyq_key():
-    """小云雀(pippit-tool-cli)access key。读取优先级同 ark_key。"""
-    k = os.environ.get("XYQ_ACCESS_KEY")
-    if k and k.strip():
-        return k.strip()
-    p = os.path.expanduser("~/.config/daihuo-fanpai/xyq_key")
-    if os.path.exists(p):
-        return open(p).read().strip()
-    raise RuntimeError(
-        "未找到小云雀 key。请 `export XYQ_ACCESS_KEY=...` 或写入 ~/.config/daihuo-fanpai/xyq_key")
-
-
 def rh_key():
-    """RunningHub(海螺h3/seedream4.5)API key,32位。读取优先级同 ark_key。
-    ⚠钱包计费(约¥0.48/秒),不是免费池——调用前确认用户已同意花钱。"""
+    """RunningHub API key(32位,可选生图/按需调用)。"""
     k = os.environ.get("RUNNINGHUB_API_KEY")
     if k and k.strip():
         return k.strip()
@@ -156,88 +143,7 @@ def rh_key():
         "未找到 RunningHub key。请 `export RUNNINGHUB_API_KEY=...` 或写入 ~/.config/daihuo-fanpai/rh_key")
 
 
-def rh_key_status():
-    """给 doctor 用:返回 (ok, 说明),不抛异常。"""
-    try:
-        k = rh_key()
-        src = "环境变量 RUNNINGHUB_API_KEY" if os.environ.get("RUNNINGHUB_API_KEY") else "配置文件"
-        return (len(k) == 32, f"就位({src},{len(k)}字节)" if len(k) == 32
-                else f"长度异常({len(k)}字节,RH key 应为32位)")
-    except Exception as e:
-        return (False, str(e))
-
-
-def mmh3_key():
-    """MiniMax H3 官方规范后端的 key(秘塔 metaso.cn 的以 mk- 开头)。读取优先级同 ark_key。
-    ⚠钱包计费(秘塔 768P≈¥0.09/秒),不是免费池——调用前确认用户已同意花钱。"""
-    k = os.environ.get("MMH3_API_KEY") or os.environ.get("METASO_API_KEY")
-    if k and k.strip():
-        return k.strip()
-    p = os.path.expanduser("~/.config/daihuo-fanpai/mmh3_key")
-    if os.path.exists(p):
-        return open(p).read().strip()
-    raise RuntimeError(
-        "未找到 MiniMax H3 key。请 `export MMH3_API_KEY=...` 或写入 ~/.config/daihuo-fanpai/mmh3_key")
-
-
-def mmh3_key_status():
-    """给 doctor 用:返回 (ok, 说明),不抛异常。"""
-    try:
-        k = mmh3_key()
-        src = "环境变量" if (os.environ.get("MMH3_API_KEY") or os.environ.get("METASO_API_KEY")) else "配置文件"
-        return (len(k) > 20, f"就位({src},{len(k)}字节)")
-    except Exception as e:
-        return (False, str(e))
-
-
-# MiniMax H3 规范后端的 base_url。★可换渠道:官方 platform.minimaxi.com / 秘塔转售 / 自部署,
-# 只要实现同一套 v1 upload + v2 video_generation 规范即可。默认秘塔(官方价2折)。
-MMH3_BASE_URL = os.environ.get("DAIHUO_MMH3_BASE_URL", "https://metaso.cn/api/minimax")
-
-
-def kimi_key():
-    """Kimi(Moonshot)API key,K3 双反推腿用。读取优先级同 ark_key。"""
-    k = os.environ.get("KIMI_API_KEY") or os.environ.get("MOONSHOT_API_KEY")
-    if k and k.strip():
-        return k.strip()
-    p = os.path.expanduser("~/.config/daihuo-fanpai/kimi_key")
-    if os.path.exists(p):
-        return open(p).read().strip()
-    raise RuntimeError(
-        "未找到 Kimi key。请 `export KIMI_API_KEY=...` 或写入 ~/.config/daihuo-fanpai/kimi_key")
-
-
-def kimi_key_status():
-    """给 doctor 用:返回 (ok, 说明),不抛异常。"""
-    try:
-        k = kimi_key()
-        src = "环境变量" if (os.environ.get("KIMI_API_KEY") or os.environ.get("MOONSHOT_API_KEY")) else "配置文件"
-        return (len(k) > 30, f"就位({src},{len(k)}字节)")
-    except Exception as e:
-        return (False, str(e))
-
-
-# K3 反推模型与端点(国内直连不走代理)
-KIMI_BASE_URL = os.environ.get("KIMI_BASE_URL", "https://api.moonshot.cn/v1")
-KIMI_K3_MODEL = os.environ.get("KIMI_K3_MODEL", "kimi-k3")
-
-
-def xyq_key_status():
-    """给 doctor 用:返回 (ok, 说明),不抛异常。"""
-    try:
-        k = xyq_key()
-        src = "环境变量 XYQ_ACCESS_KEY" if os.environ.get("XYQ_ACCESS_KEY") else "配置文件"
-        return (len(k) > 20, f"就位({src},{len(k)}字节)")
-    except Exception as e:
-        return (False, str(e))
-
-
-# ★即梦多账号:CLI 原生不支持(只有 login/logout/relogin,单一登录态),但凭证是
-#   ~/.local/share/dreamina/byted_cli_user_token.json 这一个文件,而 CLI **认 HOME**
-#   (实测 XDG_DATA_HOME 无效、HOME 有效)→ 用独立 HOME 目录隔离账号。
-#   并发限制是按账号算的,所以【两个号 = 两条并行的即梦流水线】。
-#   用法:DAIHUO_JIMENG_HOME=~/.config/daihuo-fanpai/jimeng_accounts/b 跑第二个号;
-#        首次要在该 HOME 下单独登录一次:HOME=<该目录> dreamina login --headless
+# 即梦多账号(可选备腿):用独立 HOME 目录隔离凭证
 def jimeng_env():
     """返回跑 dreamina 时该用的环境(默认真实 HOME;设了 DAIHUO_JIMENG_HOME 则切账号)。"""
     e = dict(os.environ)
@@ -249,16 +155,12 @@ def jimeng_env():
     return e
 
 
-COSYVOICE_HOME = os.environ.get("COSYVOICE_HOME", os.path.expanduser("~/CosyVoice"))
-
-# ── 本机工具路径:全部收在这里,按平台判断,脚本里不许再写死盘符/用户名(10-09)──
-#   Kimi 线教训:C:/Users/gao/... 和 D:/复刻测试/... 散落在 5 个文件,换台机器全炸;
-#   WSL 上 'D:/x' 还会在当前目录建一个叫 "D:" 的文件夹。
+# ── 本机路径配置(集中收口,不散落进业务脚本) ────────────────────────────────────
 import sys as _sys
 
 
 def _assets_lib():
-    """资产库根(人设图/场景板/产品形态/验收片库 clips/)。DAIHUO_ASSETS_LIB > 本机 E 盘(WSL/Windows 两种写法)。"""
+    """资产库根(人设图/场景板/产品形态/验收片库 clips/)。"""
     env = os.environ.get("DAIHUO_ASSETS_LIB")
     if env:
         return env
@@ -269,60 +171,6 @@ def _assets_lib():
 
 
 ASSETS_LIB = _assets_lib()
-
-
-def fw_python():
-    """词级转写(faster-whisper)用的解释器。DAIHUO_FW_PYTHON > 当前解释器(装了就用) > Windows 默认。"""
-    env = os.environ.get("DAIHUO_FW_PYTHON")
-    if env:
-        return env
-    import importlib.util
-    if importlib.util.find_spec("faster_whisper"):
-        return _sys.executable
-    for win in (os.path.expanduser("~/.venvs/fw/Scripts/python.exe"),       # 本机 Windows 侧 venv
-                os.path.expanduser("~/AppData/Local/Programs/Python/Python313/python.exe")):
-        if os.path.exists(win):
-            return win
-    return _sys.executable
-
-
-def depth_python():
-    """深度参考(depth_ref.py)用的解释器:要 torch + transformers。
-    DAIHUO_DEPTH_PYTHON > ~/.venvs/depth(10-09 建,--system-site-packages 复用系统 torch)> 当前解释器。"""
-    env = os.environ.get("DAIHUO_DEPTH_PYTHON")
-    if env:
-        return env
-    for p in (os.path.expanduser("~/.venvs/depth/bin/python"),
-              os.path.expanduser("~/.venvs/depth/Scripts/python.exe")):
-        if os.path.exists(p):
-            return p
-    return _sys.executable
-
-
-def lip_python():
-    """SyncNet 口型偏移探针(qc_sync_offset / qc_talking)用的解释器:要 torch + mediapipe + python_speech_features。
-    DAIHUO_LIP_PYTHON > ~/.venvs/lip > D:/tools/venv-lip(Kimi 线 Windows 机)> 当前解释器。"""
-    env = os.environ.get("DAIHUO_LIP_PYTHON")
-    if env:
-        return env
-    for p in (os.path.expanduser("~/.venvs/lip/bin/python"),
-              os.path.expanduser("~/.venvs/lip/Scripts/python.exe"),
-              "D:/tools/venv-lip/Scripts/python.exe"):
-        if os.path.exists(p):
-            return p
-    return _sys.executable
-
-
-def syncnet_home():
-    """SyncNet 资源目录:内含 syncnet_v2.model 权重 + syncnet_python 包。
-    DAIHUO_SYNCNET_HOME > ~/.cache/daihuo/syncnet > D:/复刻测试/qc_tmp/syncnet(Kimi 线)。"""
-    env = os.environ.get("DAIHUO_SYNCNET_HOME")
-    if env:
-        return env
-    for p in (os.path.expanduser("~/.cache/daihuo/syncnet"), "D:/复刻测试/qc_tmp/syncnet"):
-        if os.path.isdir(p):
-            return p
-    return os.path.expanduser("~/.cache/daihuo/syncnet")
 
 
 # ── 项目文件夹(10-10):中间产物一律进项目文件夹,绝不进 skill 目录 ──────────────
@@ -381,9 +229,8 @@ def cjk_font():
 # ★默认模型必须跟着【计费口子】走 —— 套餐里没有 pro,只有 turbo。
 #   08-22 实撞:配好 plan key 后路由自动切套餐,而默认模型还是 pro,
 #   下一次反推会直接失败。显式 ARK_SEED_MODEL 永远优先。
-ARK_MODEL_PLATFORM = "doubao-seed-2-1-pro-260628"     # 按量:Pro(贵,准)
-ARK_MODEL_PLAN = "doubao-seed-2-1-pro"                # 套餐:10-18 起 pro(别名→260915)。turbo 即将下线;
-# lite 实测不适合反推:把 BGM 歌手当配音、TTS 判成真人、产品名丢失;打标签和 pro 的一致率只有 52-78%(pro↔turbo 78-95%)
+ARK_MODEL_PLATFORM = "doubao-seed-2-1-pro-260915"     # 按量:Seed 2.1 Pro
+ARK_MODEL_PLAN = "doubao-seed-2-1-pro"                # 套餐:Seed 2.1 Pro
 ARK_SEED_MODEL = (os.environ.get("ARK_SEED_MODEL")
                   or (ARK_MODEL_PLAN if ark_use_plan() else ARK_MODEL_PLATFORM))
 

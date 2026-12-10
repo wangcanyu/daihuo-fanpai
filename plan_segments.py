@@ -20,7 +20,6 @@ plan_segments.py — 生成方案规划(转换/迁移阶段)
 """
 import argparse, json, math, os, re, sys
 import dualtext  # 台本层:台词投影(display/speech)的唯一出处
-import depth_ref  # 深度动作参考:判据 + 提示词分工句
 import shotlist as _shotlist  # 分镜表唯一读入口(视觉字段标点归一+台词标记校验)
 
 TAIL = "电影质感,真实生活感。保持无字幕,不要生成BGM或背景音乐,不要生成Logo,不要生成水印。"
@@ -159,9 +158,9 @@ def load_shotlist(shotlist_path, plan_path=None):
 # ★镜头 → 生成腿的路由表(08-10 四方对照实测定的分工)。
 #   package_text 平面印刷图案 → h3 便宜且实测零错;hero_real 三维形体 → 只有即梦锚得住;
 #   其余无形体保真要求 → 取最便宜。物理动作难的镜由人审在 segments.md 里标 leg=jimeng25。
-LEG_BY_ROLE = {"package_text": "mmh3", "hero_real": "jimeng", "dynamic": "mmh3", "none": "mmh3"}
-LEG_DEFAULT = "mmh3"
-LEG_RATE = {"mmh3": 0.11, "jimeng": 0.742, "jimeng25": 1.378}   # ¥/秒,08-10 实测口径
+LEG_BY_ROLE = {"package_text": "libtv", "hero_real": "libtv", "dynamic": "libtv", "none": "libtv"}
+LEG_DEFAULT = "libtv"
+LEG_RATE = {"libtv": 0.45, "libtv25": 0.90, "libtv_flash": 0.45, "kling4": 0.60, "magi2": 0.30, "jimeng": 0.742, "jimeng25": 1.378}
 # LibTV 腿不在这张表:它和即梦是同模型,由 gen_segments --jimeng-via libtv 在派发时替换,规划阶段不用分
 
 
@@ -377,7 +376,7 @@ def pick_product_anchors(shots, products, form_map=None):
     return anchors[:4], missing   # multimodal 总图 ≤9(含主播),产品图控 4 张内
 
 
-def build_kou_prompt(shots, host, prod_desc, anchors, host_desc="", depth=False):
+def build_kou_prompt(shots, host, prod_desc, anchors, host_desc=""):
     """anchors=[(label,path)..]。@图片1=主播,@图片2..N=各产品形态,提示词逐一声明。"""
     scene = shots[0].get("scene", "")
     acts = []
@@ -400,9 +399,7 @@ def build_kou_prompt(shots, host, prod_desc, anchors, host_desc="", depth=False)
     #   但不能写"台词{}@音频1…口型同步" —— 没有音频可挂,模型会自己编嘴型(10-09 男装片实撞)
     speak = (f"台词{{{dialogue}}}@音频1,主播嘴巴跟随音频节奏自然说话,口型同步。" if dialogue.strip()
              else "主播全程不说话,没有台词,嘴巴自然闭合或微笑。")
-    # ★depth=True:段挂了深度动作参考(@视频1,见 depth_ref.py)。分工句放最前 ——
-    #   "视频管动作、图片管外观,各是唯一来源";不写"不要沿用视频里的长相"这类否定句(10-09 实测压不住)
-    p = (f"{depth_ref.DEPTH_CLAUSE if depth else ''}{host_line}{prod_lines}"
+    p = (f"{host_line}{prod_lines}"
          f"竖屏9:16。场景:{scene}。{body}。"
          f"{speak}{TAIL}")
     return p, dialogue, images
@@ -485,7 +482,7 @@ def _motion_pick(spec):
 
 
 def plan(shotlist_path, assets_path, out_path, max_cuts=MAX_CUTS, min_dur=0,
-         hard_max_cuts=None, by_leg=False, hero_strict=False, motion_ref="off"):
+         hard_max_cuts=None, by_leg=False, hero_strict=False):
     sl = _shotlist.read(shotlist_path)
     cfg = __import__('config').load_assets(assets_path)  # 读 + 解析 @引用(唯一入口)
     host = cfg.get("host_anchor", "")
@@ -495,8 +492,6 @@ def plan(shotlist_path, assets_path, out_path, max_cuts=MAX_CUTS, min_dur=0,
     form_map = merged_form_map(cfg)
     verbs = PRODUCT_VERBS + [v for v in (cfg.get("product_verbs") or []) if v not in PRODUCT_VERBS]
     shots = split_long_shots(sl["shots"])       # 修1: 先拆超长单镜
-    # ★段级 shotlist 落盘:拆完 shot_id 变成 1a/1b/1c,下游必须吃这份才对得上号
-    #   (h3_prompt 从 shotlist 读 action,不看 segments 的 prompt —— 两个口径漂移=白改)
     slp, _nsplit = split_shotlist_path(out_path), sum(1 for x in shots if x.get("_split"))
     json.dump({**{k: v for k, v in sl.items() if k != "shots"}, "shots": shots},
               open(slp, "w"), ensure_ascii=False, indent=2)
@@ -509,16 +504,11 @@ def plan(shotlist_path, assets_path, out_path, max_cuts=MAX_CUTS, min_dur=0,
         dur = max(min_dur or 4, min(15, math.ceil(end - start)))
         sid = f"S{gi}"
         warns = []
-        # ★深度动作参考:脚本只给建议,开不开由人定(--motion-ref);成本翻倍,默认不开
-        mv, mv_why = depth_ref.suggest(shots, cfg) if role == "kou" else (None, "")
-        use_depth = (mv == "suggest" and motion_ref == "suggested") or \
-                    (mv != "veto" and role == "kou" and sid in _motion_pick(motion_ref))
         if role == "kou":
             anchors, missing = pick_product_anchors(shots, products, form_map)
-            prompt, dialogue, images = build_kou_prompt(shots, host, prod_desc, anchors, host_desc,
-                                                        depth=use_depth)
+            prompt, dialogue, images = build_kou_prompt(shots, host, prod_desc, anchors, host_desc)
             warns = completeness_check(prompt, shots, verbs)
-            warns += [f"⚠锚图缺失:提示词提到'{w}'但assets无对应图,即梦会自由发挥编产品→请补图或删该形态" for w, _ in missing]
+            warns += [f"⚠锚图缺失:提示词提到'{w}'但assets无对应图→请补图或删该形态" for w, _ in missing]
             seg = {"seg": sid, "type": "mm", "images": images,
                    "anchor_labels": [l for l, _ in anchors],
                    "dialogue": dialogue, "prompt": prompt}
@@ -540,7 +530,6 @@ def plan(shotlist_path, assets_path, out_path, max_cuts=MAX_CUTS, min_dur=0,
             anchor = anchors[0][1] if anchors else products.get("hero")
             prompt = build_hero_prompt(shots, prod_desc, cfg, lbl)
             seg = {"seg": sid, "type": "i2v", "anchor": anchor, "prompt": prompt}
-        # 每段都记连续旁白(hero/包装段也要,装配时铺完整配音轨)
         seg_dialogue = "".join((s.get("dialogue") or "") for s in shots)
         seg.update({"leg": seg_leg(shots, hero_strict),
                     "shots": [s["shot_id"] for s in shots],
@@ -548,18 +537,11 @@ def plan(shotlist_path, assets_path, out_path, max_cuts=MAX_CUTS, min_dur=0,
                     "dialogue": seg_dialogue,
                     "opening_3s": any(s.get("is_opening_3s") for s in shots),
                     "warns": warns})
-        if mv:
-            seg["motion_suggest"] = {"verdict": mv, "why": mv_why}
-        if use_depth:
-            seg["motion_ref"] = "depth"
-            seg["leg"] = "jimeng"        # 动作要逐帧跟:即梦跟得住,H3 只按"有哪些动作"重演(10-09 戊组)
         segments.append(seg)
-        # md 卡片
         flag = " ★前3秒" if seg["opening_3s"] else ""
         w = ("  ⚠️ " + "; ".join(warns)) if warns else ""
         md.append(f"\n## {sid} [{start}-{end}] {dur}s  {role} · 腿={seg['leg']}{flag}{w}\n"
                   f"```\n{seg['prompt']}\n```")
-        # 反推的表演细节还没进生成模板(动模板要先单段 A/B),先摆给人审,手改提示词时照抄
         for _s in shots:
             _n = [f"{k}:{_s[f]}" for k, f in (("姿态", "posture"), ("微表情", "micro_expression"),
                                               ("说话方式", "delivery"), ("背景动态", "background_motion")) if _s.get(f)]
@@ -577,30 +559,12 @@ def plan(shotlist_path, assets_path, out_path, max_cuts=MAX_CUTS, min_dur=0,
         tag = {"mm": "口播", "i2v": "image2video"}[s["type"]]
         print(f"  {s['seg']} [{s['start']}-{s['end']}] {s['duration']}s {tag}"
               + (f"  ⚠️{len(s['warns'])}漏" if s["warns"] else ""))
-    # ★成本估算:让人在烧钱前看见这次规划要花多少、钱花在哪条腿上
-    RATE = {"mmh3": 0.11, "jimeng": 0.742, "jimeng25": 1.378}
-    cost, bysec = 0.0, {}
+    bysec = {}
     for s in segments:
-        r = RATE.get(s.get("leg", "mmh3"), 0.11)
-        k = s.get("leg", "mmh3") + ("+深度参考" if s.get("motion_ref") else "")
-        mult = 2 if s.get("motion_ref") else 1      # ★参考视频按秒另计、与输出同价(10-09 即梦/秘塔账单实证)
-        cost += s["duration"] * r * mult
-        bysec[k] = bysec.get(k, 0) + s["duration"] * mult
-    print("  成本估算: " + " + ".join(f"{k} {v}s×¥{RATE.get(k.split('+')[0],0.11)}" for k, v in bysec.items())
-          + f" ≈ ¥{cost:.2f}")
-    # ★深度动作参考建议:必须原样转述给用户(理由 + 翻倍后的钱),同意后才 --motion-ref 开启
-    sug = [s for s in segments if s.get("motion_suggest")]
-    if sug:
-        print("  ── 深度动作参考(depth_ref.py)建议 ──")
-        for s in sug:
-            ms = s["motion_suggest"]
-            state = "已开启" if s.get("motion_ref") else {"veto": "否决", "optional": "可选·未开启"}.get(
-                ms["verdict"], "建议·未开启")
-            jm = s["duration"] * 14
-            print(f"  {s['seg']} [{state}] {ms['why']}  即梦 {jm}→{jm * 2} 积分")
-        if not any(s.get("motion_ref") for s in sug):
-            print("  → 转述给用户;同意后重跑加 --motion-ref suggested(或 --motion-ref S1,S3),"
-                  "再跑 depth_ref.py segments.json --video 原片")
+        k = s.get("leg", LEG_DEFAULT)
+        bysec[k] = bysec.get(k, 0) + s["duration"]
+    print("  总生成时长: " + " + ".join(f"{k} {v}s" for k, v in bysec.items())
+          + f" (共 {sum(bysec.values())}s)")
     if nwarn:
         print(f"  ⚠️ 完备性关卡: {nwarn} 处漏动作,见 {mdp}")
     print(f"  人审稿: {mdp}")
@@ -613,25 +577,16 @@ if __name__ == "__main__":
     ap.add_argument("assets")
     ap.add_argument("--out", default=None)
     ap.add_argument("--min-dur", type=float, default=0,
-                    help="后端最短生成时长(即梦4/海螺h3 5)。>0 开启填满模式:段跨度不够就继续并镜,"
-                         "别让快切片每段只有2秒却按下限付5秒的钱。默认0=旧行为不变")
+                    help="后端最短生成时长(如4s/5s)。>0 开启填满模式,避免碎段白付下限费用")
     ap.add_argument("--max-cuts", type=int, default=MAX_CUTS,
-                    help="单段最多几个镜头(即梦内部硬切≤3,5崩;海螺h3已验3刀OK,更多未验)")
+                    help="单段最多几个镜头(默认3)")
     ap.add_argument("--hero-strict", action="store_true",
-                    help="★对 hero_real 再过一道【产品占画面比例】门槛(占满/2\u002f3/特写/微距/质感 才算真形体镜),"
-                         "不够格的降级到便宜腿。治'手持产品的人物戏被误标 hero_real'白付贵价")
+                    help="对 hero_real 增加产品画面占比门槛")
     ap.add_argument("--by-leg", action="store_true",
-                    help="★按生成腿分段(同段必须同腿)。package_text→mmh3(平面印刷图案强且便宜)、"
-                         "hero_real→jimeng(唯一锚得住三维形体的)、其余→mmh3。"
-                         "不开则沿用旧行为(只按时长+镜数切)")
+                    help="按生成腿分段(同段必须同腿)")
     ap.add_argument("--hard-max-cuts", type=int, default=None,
-                    help="填满模式下的镜数天花板,绝不越过(默认=--max-cuts)。即梦内部硬切5崩,"
-                         "h3已验3刀;快切片开填满时必须设,否则会把9个镜头塞进一段")
-    ap.add_argument("--motion-ref", default="off",
-                    help="深度动作参考:off(默认)/ suggested(开启所有'建议'段)/ S1,S3(点名)。"
-                         "★成本翻倍,先把规划打印的建议转述给用户,同意后再开")
+                    help="填满模式下的镜数天花板")
     a = ap.parse_args()
-    __import__("config").guard_args(a, "plan_segments")   # 输出不许落进 skill 目录(project.py init 建项目文件夹)
+    __import__("config").guard_args(a, "plan_segments")
     out = a.out or os.path.join(os.path.dirname(a.shotlist), "segments.json")
-    plan(a.shotlist, a.assets, out, a.max_cuts, a.min_dur, a.hard_max_cuts, a.by_leg, a.hero_strict,
-         a.motion_ref)
+    plan(a.shotlist, a.assets, out, a.max_cuts, a.min_dur, a.hard_max_cuts, a.by_leg, a.hero_strict)

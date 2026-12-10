@@ -17,10 +17,35 @@ make_scene.py — 生成场景板并入资产库(全片共用同一个地方)
   python3 make_scene.py --scene run/scene.json          # 按 scene_plan 的产物批量生成
   python3 make_scene.py --id yeshi_dusk --name "傍晚露天夜市" --desc "…"
 """
-import argparse, json, os, subprocess, sys
+import argparse, json, os, re, subprocess, sys
 
 LIB = __import__("config").ASSETS_LIB  # 路径只从 config 来
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+_SCENE_PERSON = re.compile(r"行人|路人|围观|人群|顾客|游客|passer|pedestrian")
+_SCENE_TEXT = re.compile(r"招牌|店招|字样|文字|标牌|广告牌|灯箱|logo|LOGO")
+
+
+def _clean_scene_desc(desc, no_text=False):
+    """剥掉场景描述里点名要人/要招牌的分句,并去掉重复分句。"""
+    if not desc:
+        return desc
+    toks = re.split(r"([,\uFF0C、;\uFF1B。:\uFF1A])", desc)
+    out, seen = [], set()
+    for i in range(0, len(toks), 2):
+        cl = toks[i].strip()
+        dl = toks[i + 1] if i + 1 < len(toks) else ""
+        if not cl:
+            continue
+        if _SCENE_PERSON.search(cl):
+            continue
+        if no_text and _SCENE_TEXT.search(cl):
+            continue
+        if cl in seen:
+            continue
+        seen.add(cl)
+        out.append(cl + (dl if dl not in ("", "\u3002") else ""))
+    return "".join(out).strip(",\uFF0C、;\uFF1B:\uFF1A ")
 
 # ★"空镜"和"不要人物"要分开说:只说"不要人物"模型仍会放几个远处的人;
 #   说成"空镜/无人"才干净。远处虚化的人流可以保留(夜市没人就不像夜市),
@@ -47,7 +72,6 @@ def gen_plate(sid, name, desc, hints=(), ratio="9:16", dry=False):
     #   而本模块的设计前提就是【场景板不要人】,同一段提示词里前后打架(本项目头号病)。
     #   08-22 实撞:城市户外商圈街道那张板因此画进十几个路人和一排亮灯店招,
     #   而店招上的字又和"不要文字"打架。**在这里就把点名要人/要招牌的分句剥掉。**
-    from h3_prompt import _clean_scene_desc
     body = _clean_scene_desc(desc or name, no_text=True)
     if hints:
         hs = [h for h in hints if _clean_scene_desc(h, no_text=True) == h]
