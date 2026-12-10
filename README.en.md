@@ -11,11 +11,11 @@ Built as a modular, **AI Agent-driven** pipeline (for Claude Code, Antigravity, 
 
 ---
 
-## What's New in v3.0 (53% Lighter, Modernized)
+## What's New in v3.0 (70%+ Lighter Root, Modernized)
 
 Video models evolve rapidly, and workarounds built for last-generation limitations quickly become dead weight. **v3.0 strips away obsolete patches and focuses on what matters**:
 
-- **Removed 50+ obsolete scripts (~10,300 lines cut)**: retired local CosyVoice TTS, SeedVC voice conversion, SyncNet lip-sync offset checks, word-level grid QC, Kimi K3 dual reverse, legacy H3 mixed-leg prompt machinery, depth-map motion refs, and deprecated provider wrappers.
+- **Removed 70+ obsolete/redundant files**: retired local CosyVoice TTS, SeedVC voice conversion, SyncNet lip-sync offset checks, word-level grid QC, Kimi K3 dual reverse, legacy H3 mixed-leg prompt machinery, local web review board (replaced directly by LibTV canvas), and deprecated provider wrappers. Root `.py` files dropped from **77 → 21 core scripts** (with Mode C card tools neatly grouped under `cards/`).
 - **91% slimmer `SKILL.md`**: trimmed from 85.7 KB down to 7.3 KB so agents load rules cleanly without burning context.
 - **Stronger core reverse-engineering**: centered on **Volcano Seed 2.1 Pro adaptive high-FPS video analysis + Doubao ASR ground-truth alignment** (pluggable for future engines such as Gemini).
 - **Modern multi-model generation via LibTV**: unified backend (`libtv_gen.py`) supporting **Seedance 2.5 Flash, Seedance 2.5, Kling 4.0, and MAGI-2**, with Jimeng CLI kept as an optional fallback.
@@ -28,7 +28,7 @@ Video models evolve rapidly, and workarounds built for last-generation limitatio
 |---|---|---|
 | **A · Faithful Replica** | Same structure & script (or translation), new host/scene | Reverse → Assets → Plan → Generate → Assemble & Deliver |
 | **B · Cross-Category Migration** | Borrow a viral persuasion structure for a different product | Rewrite `segments.json` dialogue after planning, reuse Mode A downstream |
-| **C · Template-First Generation** | No source video — only product photos + brief | `c_gen.py` picks a proven structure card and builds `shotlist.json` |
+| **C · Template-First Generation** | No source video — only product photos + brief | `cards/c_gen.py` picks a proven structure card and builds `shotlist.json` |
 | **D · Hook Swap Testing** | Generate 5–15s AI hooks spliced onto proven real-shot bodies | See `huantou/README.md` (includes `tighten.py` dead-pause trimming) |
 
 ---
@@ -41,8 +41,8 @@ Video models evolve rapidly, and workarounds built for last-generation limitatio
 1 Video Reverse-Engineering (seed_reverse.py + asr_volc.py)
    → Adaptive 2–4 fps sampling + hard-cut voting + Doubao ASR → shotlist.json
    ↓
-2 Asset & Persona Preparation (needed_assets.py / cast_plan.py / scene_plan.py / qc_assets.py)
-   → Exact product-form checklist, freshly generated compliant host & empty scene plates
+2 Asset Preparation (needed_assets.py + LibTV Canvas)
+   → Exact product-form checklist + freshly generated compliant host & scene plates on LibTV canvas
    ↓
 3 Segment Planning & Gate (plan_segments.py → director.py)
    → Cut-aligned & sentence-aligned segments + human-reviewable segments.md

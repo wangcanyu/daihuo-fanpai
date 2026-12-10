@@ -20,7 +20,7 @@
                                                     │
     ┌───────────────────────────────────────────────┤
     ▼                                               ▼
-needed_assets.py / cast_plan.py / scene_plan.py   plan_segments.py
+needed_assets.py (+ LibTV 画布审图)                plan_segments.py
     │ (人设图、无人场景板、全形态产品图)                │ (硬切+整句分段)
     ▼                                               ▼
 assets.json ────────────────────────────────▶ segments.json (+ segments.md 人审)

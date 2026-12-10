@@ -14,6 +14,10 @@ felt_intent:一句话"观众看完这段该感到什么"(代入/扎心/半信半
 用法: python3 beat_tag.py <video> --shotlist run/shotlist.json [--apply]
   不加 --apply 只打印对照表;加了写回 shotlist 的 beat_function/felt_intent 字段。
 """
+import os as _os, sys as _sys
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _ROOT not in _sys.path:
+    _sys.path.insert(0, _ROOT)
 import argparse, base64, json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

@@ -16,6 +16,10 @@
   python3 card_verify.py sample [--rate 0.1] [--min 20] [--batch 2026-09-06] [--seed N]
   python3 card_verify.py settle <抽检单.md> [--accept-max K]
 """
+import os as _os, sys as _sys
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _ROOT not in _sys.path:
+    _sys.path.insert(0, _ROOT)
 import argparse, json, math, os, random, re, secrets, sys
 
 import cards

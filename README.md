@@ -11,11 +11,11 @@
 
 ---
 
-## v3.0 发生了什么变化？（瘦身 53%，轻装上阵）
+## v3.0 发生了什么变化？（根目录精简超 70%，轻装上阵）
 
-模型迭代很快，几个月前为了治旧模型缺陷打的工程补丁，现在已经成了包袱。**v3.0 是一次大刀阔斧的现代化重构**：
+模型迭代很快，几个月前为了治旧模型缺陷打的工程补丁，现在已经成了包袱。**v3.0 是一次彻底的现代化重构**：
 
-- **彻底移除过时补丁**：删除本地 CosyVoice 配音、SeedVC 换声、SyncNet 口型偏移检测、词级网格质检、Kimi K3 双反推、H3 混拼提示词机、小云雀、老数字人接口、本地深度图参考等 50+ 个过时/冗余文件（总代码量从 20,500+ 行精简至 ~10,000 行）。
+- **移除 70+ 过时/冗余文件**：彻底删除本地 CosyVoice 配音、SeedVC 换声、SyncNet 口型检测、词级网格质检、Kimi K3 双反推、H3 混拼提示词机、小云雀、老数字人接口、本地网页审片台（现直接用 LibTV 画布审图审片）等历史包袱；根目录 `.py` 从 **77 个精简至 21 个核心脚本**。
 - **`SKILL.md` 瘦身 91%**：从 85.7 KB 压到 7.3 KB，Agent 加载不再狂吃上下文，规则一目了然。
 - **聚焦核心壁垒 — 反推层**：保留并打磨 **Seed 2.1 Pro 自适应高帧率反推 + 豆包 ASR 真实台词对齐**（架构可插拔，后续可直接接入 Gemini 等多模态反推引擎）。
 - **生成层全面升级到现代多模型**：通过 `libtv_gen.py` 统一接入 **Seedance 2.5 Flash / Seedance 2.5 / Kling 4.0 / MAGI-2**（保留即梦 CLI 作备腿），支持现代原生音画同出与并发提交。
@@ -29,7 +29,7 @@
 |---|---|---|
 | **A · 忠实复刻** | 原结构、原台词（或译文）换人/换场景重拍 | 反推 → 资产清单 → 规划 → 多模型生成 → 装配交付 |
 | **B · 跨类目迁移** | 借他品类爆款结构，换成你的产品、卖点与价格机制 | 规划后按方法论改写 `segments.json` 台词，下游复用 A 管线 |
-| **C · 模板直生** | 没有目标视频，只给产品图 + 一句话需求 | `c_gen.py` 从例文卡库选结构生成 `shotlist.json`，直通下游 |
+| **C · 模板直生** | 没有目标视频，只给产品图 + 一句话需求 | `cards/c_gen.py` 从例文卡库选结构生成 `shotlist.json`，直通下游 |
 | **D · 换头测试** | 只用 AI 生成 5～15 秒新开头，接已有实拍老主体测 3 秒率 | 详见 [huantou/README.md](huantou/README.md)（含 `tighten.py` 去停顿） |
 
 ---
@@ -42,8 +42,8 @@
 1 高精度反推 (seed_reverse.py + asr_volc.py)
    → 自适应帧率(2~4fps) + 硬切投票 + 豆包 ASR 校准台词 → shotlist.json
    ↓
-2 资产与人设准备 (needed_assets.py / cast_plan.py / scene_plan.py / make_*.py / qc_assets.py)
-   → 列出必交产品形态图，新生成合规人设与无人空场景板，入库前质检
+2 资产准备 (needed_assets.py + LibTV 画布)
+   → 列出必交产品形态图，在 LibTV 画布生成合规人设与无人空场景板并审图
    ↓
 3 分段规划与检查 (plan_segments.py → director.py)
    → 按硬切与完整句子分段，产出人审稿 segments.md（防漏动作/漏图）
@@ -115,12 +115,11 @@ python3 /path/to/daihuo-fanpai/deliver.py segments.json clips --mode draft
 | 模块 | 关键脚本 | 作用 |
 |---|---|---|
 | **入口与配置** | `doctor.py` · `config.py` · `project.py` | 环境体检、多通道路由、项目目录写入守卫 |
-| **反推核心** | `seed_reverse.py` · `asr_volc.py` · `ff_slot.py` · `shotlist.py` | 高帧率视频反推、豆包 ASR 融合、GPU/CPU 槽位调度 |
-| **资产与规划** | `needed_assets.py` · `assets_lib.py` · `cast_plan.py` · `scene_plan.py` · `make_*.py` · `plan_segments.py` · `director.py` | 产品清单、人设/场景板生成、分段规划与约束检查 |
-| **质量把关** | `qc_assets.py` · `qc_cast.py` · `qc_defects.py` · `judge.py` | 参考图体检、跨镜一致性、画面缺陷抽帧与双片评委 |
+| **反推核心** | `seed_reverse.py` · `asr_volc.py` · `ff_slot.py` · `shotlist.py` · `dualtext.py` | 高帧率视频反推、豆包 ASR 融合、GPU/CPU 槽位调度 |
+| **资产与规划** | `needed_assets.py` · `assets_lib.py` · `plan_segments.py` · `director.py` | 产品清单、资产库引用、分段规划与约束检查 |
 | **生成与续跑** | `libtv_gen.py` · `gen_segments.py` · `run_state.py` | LibTV 多模型统一后端、并发提交、账本断点续跑 |
-| **装配与交付** | `assemble.py` · `deliver.py` · `export_subs.py` · `subs_karaoke.py` · `huantou/tighten.py` | 拼接、去死停顿（`GAPMAX=0.45`）、字幕与剪映草稿 |
-| **B / C / D 扩展** | `localize_*.py` · `cards.py` · `c_gen.py` · `huantou/` | 跨类目台词迁移、例文卡模板直生、千川换头测试 |
+| **装配与交付** | `assemble.py` · `deliver.py` · `export_subs.py` · `judge.py` · `huantou/tighten.py` | 拼接、去死停顿（`GAPMAX=0.45`）、剪映草稿与评委 |
+| **B / C / D 扩展** | `localize_*.py` · `cards/` · `huantou/` | 跨类目台词迁移、例文卡模板直生、千川换头测试 |
 
 > 完整数据契约与二次开发指南见 [DESIGN.md](DESIGN.md)，Agent 指令入口见 [SKILL.md](SKILL.md)。
 

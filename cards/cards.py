@@ -23,6 +23,10 @@ CLI:
   python3 cards.py classify [--recheck]     # 大模型补规则判不了的;--recheck 连规则判过的一起重判
                                             #  ★规则版是粗分(10-09 抽查有"狗粮梗→宠物""烟酰胺凝胶→食品"这类错),套餐可用时跑一遍 --recheck
 """
+import os as _os, sys as _sys
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _ROOT not in _sys.path:
+    _sys.path.insert(0, _ROOT)
 import argparse, json, os, sys
 
 BEATS = ["钩子", "痛点", "机制讲解", "卖点证明", "价格机制", "信任背书", "CTA", "过渡"]
@@ -34,7 +38,7 @@ STATUSES = ("unverified", "verified", "rejected")
 
 def cards_dir():
     return os.environ.get("DAIHUO_CARDS_DIR") or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "punch_cards")
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "punch_cards")
 
 
 def norm_beat(x):

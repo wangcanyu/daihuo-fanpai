@@ -17,6 +17,10 @@ C 模式【没有目标视频】——只给产品图+一句要求,从例文库(
 
 失败处理:JSON 解析失败 / 缺字段 / 旧品名残留 → 打印原因并重试一次,再失败响亮退出(exit 1)。
 """
+import os as _os, sys as _sys
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _ROOT not in _sys.path:
+    _sys.path.insert(0, _ROOT)
 import argparse, json, os, re, sys
 
 import cards                           # 例文卡库唯一入口(已排除判废/非带货卡)

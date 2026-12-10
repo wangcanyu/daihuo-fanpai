@@ -20,7 +20,7 @@ updated: 2026-12-10
 |---|---|---|
 | **A · 忠实复刻** | 原结构、原台词（或译文）换人/换场景重拍 | 反推 → 资产规划 → 生成 → 装配交付 |
 | **B · 跨类目迁移** | 保留爆款说服结构，换成自己的产品与卖点 | 规划后按 `qianchuan/LOCALIZE.md` 改写 `segments.json` 台词，其余复用 A 管线 |
-| **C · 模板直生** | 没有目标视频，只有产品图和一句话需求 | `c_gen.py` 从例文卡库挑结构生成 `shotlist.json`，接 A 下游 |
+| **C · 模板直生** | 没有目标视频，只有产品图和一句话需求 | `cards/c_gen.py` 从例文卡库挑结构生成 `shotlist.json`，接 A 下游 |
 | **D · 换头测试** | 只用 AI 生成 5～15 秒新开头，接已有老主体测 3 秒率 | 详见 `huantou/README.md`（`open_post.py` / `join_open.py` / `tighten.py`） |
 
 > 注：原 **E 模式（AI 人设号运营复刻）** 已独立拆分为 `ai-persona` skill（见 `renshe/README.md`）。
@@ -59,9 +59,8 @@ python3 <engine>/seed_reverse.py <target.mp4> --out run/shotlist.json
 python3 <engine>/needed_assets.py run/shotlist.json
 ```
 - 按清单准备干净产品图（原片出现的所有形态都要有，如礼盒/内袋/裸品/剖面）并登记进 `run/assets.json`（或通过 `assets_lib.py` 引用 `@host:` / `@product:`）。
-- **人物肖像合规铁律**：复刻他人视频时，人物锚图必须新生成（`make_host.py` / `make_cast_sheet.py`），绝不截取原片真人人脸。
-- **场景一致性**：可用 `scene_plan.py` + `make_scene.py` 先生成无人空场景板，避免逐镜描述打架。
-- **资产入库质检**：`qc_assets.py` 提前排查参考图比例/尺寸/图文冲突，防烧废积分。
+- **人物肖像合规铁律**：复刻他人视频时，人物锚图必须新生成（推荐直接在 LibTV 画布生成并审图），绝不截取原片真人人脸。
+- **场景一致性**：在 LibTV 画布先出无人空场景板并审定，避免逐镜描述打架。
 
 ### Step 3 · 分段规划与提示词检查
 ```bash
@@ -94,8 +93,7 @@ python3 <engine>/gen_segments.py run/segments.json --clips run/clips \
 python3 <engine>/assemble.py run/segments.json run/clips --out run/成片/FULL.mp4
 python3 <engine>/deliver.py run/segments.json run/clips --mode draft   # 生成剪映草稿（或 --mode final 出成片）
 ```
-- 口播成片去死停顿统一使用 `GAPMAX=0.45`（`huantou/tighten.py`）。
-- 视觉质检按需跑 `qc_defects.py` / `qc_cast.py`；空间与人脸微表情交由用户肉眼终审。
+- 口播成片去死停顿统一使用 `GAPMAX=0.45`（`huantou/tighten.py`）；空间与人脸微表情交由用户肉眼终审（或用 `judge.py` 做双片对比打分）。
 
 ---
 
@@ -112,12 +110,12 @@ python3 <engine>/deliver.py run/segments.json run/clips --mode draft   # 生成�
 
 | 路径 | 职责 |
 |---|---|
-| `seed_reverse.py` / `asr_volc.py` / `shotlist.py` | 反推与豆包 ASR 真值对齐 |
-| `needed_assets.py` / `assets_lib.py` / `cast_plan.py` / `scene_plan.py` / `make_*.py` | 资产清单、人设/场景板生成 |
-| `plan_segments.py` / `director.py` / `qc_assets.py` / `qc_cast.py` / `qc_defects.py` | 分段规划与质检闸门 |
-| `libtv_gen.py` / `gen_segments.py` / `run_state.py` | 多模型生成后端与断点账本 |
-| `assemble.py` / `deliver.py` / `export_subs.py` / `subs_karaoke.py` | 装配、字幕与剪映草稿交付 |
-| `qianchuan/` / `localize_*.py` | B 模式跨类目千川本地化 |
-| `cards.py` / `card_*.py` / `c_gen.py` | C 模式例文卡库与模板直生 |
+| `seed_reverse.py` / `asr_volc.py` / `shotlist.py` / `dualtext.py` | 反推与豆包 ASR 真值对齐 |
+| `needed_assets.py` / `assets_lib.py` | 资产清单与资产库引用解析 |
+| `plan_segments.py` / `director.py` | 分段规划与提示词约束检查 |
+| `libtv_gen.py` / `gen_segments.py` / `run_state.py` | LibTV 多模型生成与断点续跑账本 |
+| `assemble.py` / `deliver.py` / `export_subs.py` / `judge.py` | 装配、字幕、剪映草稿交付与评委 |
+| `localize_seed.py` / `localize_apply.py` | B 模式跨类目台词迁移 |
+| `cards/` | C 模式例文卡库与模板直生（`cards/c_gen.py` 等） |
 | `huantou/` | D 模式换头测试与 `tighten.py` 去停顿 |
 | `config.py` / `doctor.py` / `project.py` | 配置、体检、项目目录守卫 |

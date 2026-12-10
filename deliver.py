@@ -267,23 +267,6 @@ def deliver_draft(segs, clips_dir, audio_dir, timing, drafts_dir, name,
 WIN_FONTS = "/mnt/c/Windows/Fonts"
 
 
-def _karaoke_ok(segs, clips_dir):
-    """final 模式能否走卡拉OK字幕:plan 有 talking 段 且 clips 同级 qc_talking.json
-    里至少一段有词级窗(timing.words)。返回 (可用?, qc dict或None)。"""
-    if not any(s.get("talking") for s in segs):
-        return False, None
-    qc_path = os.path.join(os.path.dirname(os.path.abspath(clips_dir)), "qc_talking.json")
-    if not os.path.exists(qc_path):
-        return False, None
-    try:
-        qc = json.load(open(qc_path, encoding="utf-8"))
-    except Exception:
-        return False, None
-    ok = any(s.get("talking") and ((qc.get(s["seg"]) or {}).get("timing") or {}).get("words")
-             for s in segs)
-    return ok, (qc if ok else None)
-
-
 def deliver_final(segs, clips_dir, audio_dir, timing, full, out, bgm=None, bgm_vol=0.15,
                   subs="auto"):
     if not os.path.exists(full):
@@ -299,34 +282,6 @@ def deliver_final(segs, clips_dir, audio_dir, timing, full, out, bgm=None, bgm_v
     entries = build_entries(segs, seg_starts, timing)
     srt = os.path.splitext(out)[0] + ".srt"
     write_srt(entries, srt)
-
-    # ── 字幕引擎选择:--subs karaoke|drawtext|auto(默认 auto:有词窗就 karaoke)。
-    #    卡拉OK路径(subs_karaoke)治 drawtext 两毛病:同一时间窗多条目叠行、样式死板;
-    #    非 talking 的片(无词窗)照旧走下面的 drawtext,行为零变化。 ──
-    kara_ok, qc = _karaoke_ok(segs, clips_dir)
-    engine = subs if subs != "auto" else ("karaoke" if kara_ok else "drawtext")
-    if engine == "karaoke" and not kara_ok:
-        print("[deliver][WARN] --subs karaoke 但无 talking 词窗(segments 无 talking 段"
-              " 或 qc_talking.json 缺 timing.words),回落 drawtext")
-        engine = "drawtext"
-
-    if engine == "karaoke":
-        import subs_karaoke
-        kara_out = out
-        if bgm:  # 先烧字幕后混 BGM(两趟 ffmpeg;BGM 混音滤镜与旧路径同款)
-            import tempfile
-            kara_out = os.path.join(tempfile.mkdtemp(prefix="deliver_kara_"), "kara.mp4")
-        subs_karaoke.run(full, segs, qc, kara_out)
-        if bgm:
-            subprocess.run(
-                ["ffmpeg", "-y", "-i", kara_out, "-stream_loop", "-1", "-i", bgm,
-                 "-filter_complex",
-                 f"[1:a]volume={bgm_vol}[b];[0:a][b]amix=inputs=2:duration=first[a]",
-                 "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-shortest",
-                 out, "-loglevel", "error"], check=True)
-        print(f"[deliver] 成品 → {out}  {dur(out):.1f}s(卡拉OK逐词字幕"
-              + (f",BGM音量{bgm_vol}" if bgm else "") + ")")
-        return
 
     style = ("FontName=Microsoft YaHei,FontSize=13,Bold=1,PrimaryColour=&HFFFFFF,"
              "OutlineColour=&H000000,Outline=1.2,MarginV=42")

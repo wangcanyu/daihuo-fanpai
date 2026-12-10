@@ -10,6 +10,10 @@
 run 目录里要有: shotlist.json(须跑过 beat_tag --apply) + 成片/FULL.judge.json(可选,老项目 output/)
 产物: <skill>/punch_cards/<card-id>.json
 """
+import os as _os, sys as _sys
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _ROOT not in _sys.path:
+    _sys.path.insert(0, _ROOT)
 import argparse, json, os, sys
 
 import cards     # 卡库唯一入口(目录/状态/标签清洗)

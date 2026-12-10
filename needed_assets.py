@@ -12,10 +12,10 @@ needed_assets.py — 反推后,列出这条片要哪些资产,并**分清谁来�
 
 用法: python3 needed_assets.py shotlist.json [--out assets.skeleton.json]
 """
-import argparse, json, os
+import argparse, json, os, re
+from collections import Counter
 import shotlist as _shotlist  # 分镜表唯一读入口(视觉字段标点归一+台词标记校验)
 from plan_segments import FORM_MAP   # 复用同一套形态映射,保证与规划一致
-from cast_plan import cluster, split_roles, lib_index, match_lib   # 人物聚类复用同一套
 
 FORM_DESC = {
     "礼盒": "礼盒/礼品袋(整盒外包装,深色带品牌字)",
@@ -58,32 +58,25 @@ def analyze(shotlist_path, out_path):
 
 
 def _cast_needed(shots, min_shots=2):
-    """反复出现的人物 → 每人一张人设图。★只报 >=2 镜的:只露一次的路人不值得建资产,
-    人物一致性问题只在【跨镜】才存在。返回聚类结果供骨架落盘。"""
-    frags = []
+    """统计跨镜反复出现的人物(出现 >=2 镜即建议生成独立人设参考图)。"""
+    counts = Counter()
     for s in shots:
-        frags += split_roles(s.get("person"))
-    groups = cluster(frags)
-    idx = lib_index()
-    rows = []
-    for key, members in sorted(groups.items(), key=lambda kv: -sum(n for _, n in kv[1])):
-        total = sum(n for _, n in members)
-        if total < min_shots:
+        raw = (s.get("person") or "").strip()
+        if not raw or raw in ("无", "none", "无人"):
             continue
-        rows.append((key, total, match_lib(key, idx)))
+        for part in re.split(r"[、,，;；/+]+", raw):
+            p = part.strip()
+            if p and p not in ("无", "无人", "none"):
+                counts[p] += 1
+    rows = [(k, n) for k, n in counts.most_common() if n >= min_shots]
     print("\n═══ 【AI 生成,你审】人物 ═══  (铁律:一律生成新身份,绝不照搬原片出镜人的肖像)")
     if not rows:
         print("  (没检出跨镜复现的人物)")
         return []
-    for key, total, cand in rows:
-        print(f"  ▶ {key}  ×{total} 镜" + (f"   ← 资产库已有 {cand}" if cand else "   ← 需新建"))
-    print("  ★你要做的只有一件事:**过目这份角色表**——聚类是关键词匹配,可能把两个人"
-          "合成一个(合错=两人共用一张脸,比没有人设图更糟)。拿不准回原片抽帧看。")
-    print("  ★确认后:cast_plan.py --out cast.json → make_cast_sheet.py --batch(AI 出图,"
-          "即梦订阅内免费) → h3_prompt 自动绑定。规格由 08-13 A/B/C/C2 实测定,别改。")
-    print("\n═══ 【AI 生成】场景 ═══  跑 scene_plan.py + make_scene.py(同样只需你过目)")
-    print("═══ 【看情况】道具 ═══  带品牌/特定外观的(你的包装盒、印字物料)→ 你准备;"
-          "通用道具(毛巾/水盆/镜子)→ 不做资产,模型本来就画得对")
+    for key, total in rows:
+        print(f"  ▶ {key}  ×{total} 镜")
+    print("  提示:可在 LibTV 画布生成新人物锚定图并直接审图，确认后填入 assets.json。")
+    print("\n═══ 【看情况】场景与道具 ═══  带品牌/特定外观的包装用真图;场景建议在 LibTV 画布出无人空场景板。")
     return rows
 
 
