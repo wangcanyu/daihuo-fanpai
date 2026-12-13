@@ -22,7 +22,9 @@ import argparse, json, math, os, re, sys
 import dualtext  # 台本层:台词投影(display/speech)的唯一出处
 import shotlist as _shotlist  # 分镜表唯一读入口(视觉字段标点归一+台词标记校验)
 
-TAIL = "电影质感,真实生活感。保持无字幕,不要生成BGM或背景音乐,不要生成Logo,不要生成水印。"
+# ★纯净画面与参考优先级统一只在段首声明一次,避免逐镜/逐图重复堆砌禁令稀释模型注意力
+CLEAN_HEAD = "全局画面约束:纯净实拍画面,禁止生成后期文字、水印、平台标识与额外BGM;台词仅由人声呈现,产品外观与自有印刷严格以参考图为准。"
+TAIL = "真实生活实拍质感。"
 MAX_DUR = 12      # 单段目标时长上限(multimodal 硬上限15,留余量)
 MAX_CUTS = 3      # 单段最多归并 3 个镜头(=2 个内部硬切;即梦内部硬切实测 5 崩,留足余量)
 
@@ -387,9 +389,9 @@ def build_kou_prompt(shots, host, prod_desc, anchors, host_desc=""):
     # ★台词{} 只能放发音投影:配音轨念的是 speech,口型要对的也是它;
     #   原文里的 <显示|发音>/@{锚点}/|| 标记绝不能进生成模型的提示词
     dialogue = dualtext.speech("".join((s.get("dialogue") or "") for s in shots))
-    # 逐图声明: @图片2是<产品desc>的<形态>
+    # 逐图声明: @图片2是<产品desc>的<形态>(外观优先级已在段首 CLEAN_HEAD 统一锁定,不逐图重复堆砌)
     prod_lines = "".join(
-        f"@图片{i+2}是{prod_desc}的{label}(以此图为准,不要改产品外观和包装文字)。"
+        f"@图片{i+2}是{prod_desc}的{label}。"
         for i, (label, _) in enumerate(anchors))
     images = [host] + [p for _, p in anchors]
     host_line = (f"@图片1是带货主播本人({host_desc}),每一个镜头都保持与@图片1完全一致的"
@@ -399,7 +401,7 @@ def build_kou_prompt(shots, host, prod_desc, anchors, host_desc=""):
     #   但不能写"台词{}@音频1…口型同步" —— 没有音频可挂,模型会自己编嘴型(10-09 男装片实撞)
     speak = (f"台词{{{dialogue}}}@音频1,主播嘴巴跟随音频节奏自然说话,口型同步。" if dialogue.strip()
              else "主播全程不说话,没有台词,嘴巴自然闭合或微笑。")
-    p = (f"{host_line}{prod_lines}"
+    p = (f"{CLEAN_HEAD}{host_line}{prod_lines}"
          f"竖屏9:16。场景:{scene}。{body}。"
          f"{speak}{TAIL}")
     return p, dialogue, images
@@ -448,16 +450,14 @@ def build_hero_prompt(shots, prod_desc, cfg=None, label=None):
     acts = "；".join(product_actions_only(shots)) or "展示产品"
     colors = shots[0].get("key_colors", "")
     desc = _form_desc_for(cfg, label, prod_desc)
-    return (f"{acts}。微距特写,镜头轻微跟随动作,展示{desc}的真实质感、"
-            f"自然光泽({colors})。{NO_OTHER_FORM}真实质感,自然光。"
-            f"画面纯净,不要额外叠加文字或水印(产品自带的印刷内容必须原样保留)。")
+    return (f"{CLEAN_HEAD}{acts}。微距特写,镜头轻微跟随动作,展示{desc}的真实质感、"
+            f"自然光泽({colors})。{NO_OTHER_FORM}真实质感,自然光。")
 
 
 def build_package_prompt(shots, prod_desc, anchor_label, cfg=None):
     desc = _form_desc_for(cfg, anchor_label, prod_desc)
-    return (f"镜头缓慢轻微推近并平移,展示{desc},质感高级,"
-            f"放在桌面上,室内柔和灯光。{NO_OTHER_FORM}"
-            f"画面纯净,不要额外叠加文字或水印(产品自带的印刷内容必须原样保留)。")
+    return (f"{CLEAN_HEAD}镜头缓慢轻微推近并平移,展示{desc},质感高级,"
+            f"放在桌面上,室内柔和灯光。{NO_OTHER_FORM}")
 
 
 def completeness_check(prompt, shots, verbs=None):

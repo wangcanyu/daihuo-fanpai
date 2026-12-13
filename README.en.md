@@ -70,7 +70,7 @@ Requirements: **Python 3.10+, `requests`, `ffmpeg`/`ffprobe`**. All keys are rea
 | **pyJianYingDraft (Optional)** | JianYing draft export (`--mode draft`) | Set `DAIHUO_JY_DRAFTS` |
 
 ```bash
-python3 doctor.py
+python3 doctor.py            # fast preflight (optional: --av-probe for synthetic A/V perception test)
 python3 project.py init "/path/to/target.mp4"
 cd "/path/to/target_复刻"
 
@@ -82,7 +82,7 @@ python3 /path/to/daihuo-fanpai/assemble.py segments.json clips --out 成片/FULL
 python3 /path/to/daihuo-fanpai/deliver.py segments.json clips --mode draft
 ```
 
-See [DESIGN.md](DESIGN.md) for architecture & JSON data contracts, and [SKILL.md](SKILL.md) for agent instructions.
+See [DESIGN.md](DESIGN.md) for architecture & JSON data contracts, [references/firstframe_guide.md](references/firstframe_guide.md) for canvas first-frame redraw principles, and [SKILL.md](SKILL.md) for agent instructions.
 
 ---
 

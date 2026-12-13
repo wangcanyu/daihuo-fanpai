@@ -114,9 +114,9 @@ python3 /path/to/daihuo-fanpai/deliver.py segments.json clips --mode draft
 
 | 模块 | 关键脚本 | 作用 |
 |---|---|---|
-| **入口与配置** | `doctor.py` · `config.py` · `project.py` | 环境体检、多通道路由、项目目录写入守卫 |
+| **入口与配置** | `doctor.py` · `config.py` · `project.py` | 环境体检（含 `--av-probe` 音画感知探针）、多通道路由、项目目录写入守卫 |
 | **反推核心** | `seed_reverse.py` · `asr_volc.py` · `ff_slot.py` · `shotlist.py` · `dualtext.py` | 高帧率视频反推、豆包 ASR 融合、GPU/CPU 槽位调度 |
-| **资产与规划** | `needed_assets.py` · `assets_lib.py` · `plan_segments.py` · `director.py` | 产品清单、资产库引用、分段规划与约束检查 |
+| **资产与规划** | `needed_assets.py` · `assets_lib.py` · `plan_segments.py` · `director.py` | 产品清单、画布首帧重绘守则（`references/firstframe_guide.md`）、分段规划与约束检查 |
 | **生成与续跑** | `libtv_gen.py` · `gen_segments.py` · `run_state.py` | LibTV 多模型统一后端、并发提交、账本断点续跑 |
 | **装配与交付** | `assemble.py` · `deliver.py` · `export_subs.py` · `judge.py` · `huantou/tighten.py` | 拼接、去死停顿（`GAPMAX=0.45`）、剪映草稿与评委 |
 | **B / C / D 扩展** | `localize_*.py` · `cards/` · `huantou/` | 跨类目台词迁移、例文卡模板直生、千川换头测试 |

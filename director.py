@@ -62,6 +62,9 @@ AUTH_KW = ("白大褂", "实验室", "研究院", "研究所", "专家", "教授
            "药师", "检测报告", "质检报告", "认证", "专利", "证书", "资质", "权威",
            "临床", "国家标准", "lab coat", "white coat", "laboratory", "expert",
            "professor", "certificate", "certification", "patent", "clinical", "institute")
+HANDOVER_KW = ("递给", "交给", "接过", "递出", "递过来", "传给", "塞给", "拿走", "hand over", "hands to")
+MULTI_PROP_KW = ("两盒", "两瓶", "两袋", "两块", "两支", "两只", "两罐", "三盒", "三瓶",
+                 "多个", "多盒", "多瓶", "一堆", "一整排", "几盒", "几瓶", "two boxes", "two bottles")
 
 
 # ★11-05 接入 seedance-prompt skill:规则按模型线分流。2.0 官方只认镜头序号,2.5 认整数秒,H3 有自己的时间写法。
@@ -351,6 +354,14 @@ RULES = [
             "且能拿出实物图);要么把白大褂/实验室/专家/检测报告这类词从提示词和分镜里删掉,"
             "改用画面上真看得见的事实(『刷头是山型凸起』这种)",
     ),
+    dict(
+        id="prop_ownership", name="道具归属与多件数量硬约束",
+        why="实拍翻拍高频翻车点:发生物品递接或多件同款同框时,不写清持有者归属、松手撤离或手持与库存区分,模型容易多画一只手或凭空复制商品",
+        applies_when=lambda seg, shots: True,
+        check_prop_ownership=True,
+        present_kw=[],
+        fix="递接场景写清『谁先松手撤离、谁接手承重,其余人不再触碰』;多件同款写清『手里仅持N件,其余静止在桌面/背景,不额外复制道具』",
+    ),
 ]
 
 
@@ -476,6 +487,19 @@ def check_segment(seg, shots, prompt, is_h3=False, ctx=None):
             if hit and not ctx.get("evidence"):
                 out.append((r, f"提示词/分镜出现权威元素 {hit[:3]},但事实账本里没有 evidence "
                                f"—— 布景级暗示(白大褂/工牌)也算伪造背书"))
+        elif r.get("check_prop_ownership"):       # 物品递接归属 + 多件同款数量区分
+            pl = p.lower()
+            srcl = src.lower()
+            if any(k in srcl for k in HANDOVER_KW):
+                ok_h = ("松手", "松开", "撤离", "撤出", "离画", "接手", "各自", "持有",
+                        "不再触碰", "短暂接触", "releases", "lets go", "leaves frame", "hands off")
+                if not any(k in pl for k in ok_h):
+                    out.append((r, "本段含物品递接动作,但提示词未写清谁松手/撤离或持有归属(易多手穿模)"))
+            if any(k in srcl for k in MULTI_PROP_KW):
+                ok_m = ("仅持", "只拿", "只持", "其余", "静止", "桌面", "桌上", "台面", "背景",
+                        "库存", "各自", "不额外", "不要复制", "total", "remaining", "on table", "no extra")
+                if not any(k in pl for k in ok_m):
+                    out.append((r, "本段含多件同款道具,但提示词未区分当前手持与台面/背景库存(易复制错件数)"))
         elif r.get("forbid"):                     # 这类要求"不该出现在提示词里"
             hit = [k for k in r.get("applies_kw", []) if k in p]
             if r.get("applies_re"):
@@ -493,6 +517,58 @@ def check_segment(seg, shots, prompt, is_h3=False, ctx=None):
             if not any(k.lower() in pl for k in r["present_kw"]):
                 out.append((r, "本段需要这条约束,但提示词里没有"))
     return out
+
+
+def _norm_speech(text):
+    s = dualtext.speech(text or "")
+    return re.sub(r"[\s,，。！？!?；;、：:\"'“”‘’（）()\[\]【】\-—…·]", "", s)
+
+
+def check_cross_segment(segs):
+    """跨段台词复读闸:防跨镜长句被重复写进两段(导致成片同一句话念两遍)。
+    返回 [(配对标签, 说明, 修复建议)]。"""
+    issues = []
+    seen_pairs = set()
+    norms = [_norm_speech(s.get("dialogue") or "") for s in segs]
+    # 1) 相邻段首尾重叠(>=6字):典型跨镜断句没清干净
+    for i in range(len(segs) - 1):
+        a, b = norms[i], norms[i + 1]
+        if len(a) < 6 or len(b) < 6:
+            continue
+        max_k = min(len(a), len(b), 40)
+        overlap = ""
+        for k in range(max_k, 5, -1):
+            if a.endswith(b[:k]):
+                overlap = b[:k]
+                break
+        if overlap:
+            pair = f"{segs[i]['seg']} ↔ {segs[i+1]['seg']}"
+            seen_pairs.add((i, i + 1))
+            issues.append((
+                pair,
+                f"相邻两段首尾台词重叠复读({len(overlap)}字):「{overlap[:24]}」",
+                "按真实语流边界只保留在其中一段,另一段删去重复片段(绝不跨段重复播同一句)",
+            ))
+    # 2) 全片同句重复分配(单句>=8字在两个不同段完整出现)
+    clause_owner = {}
+    for idx, seg in enumerate(segs):
+        raw = dualtext.speech(seg.get("dialogue") or "")
+        for cl in re.split(r"[。！？!?；;\n]+", raw):
+            nc = _norm_speech(cl)
+            if len(nc) < 8:
+                continue
+            prev = clause_owner.get(nc)
+            if prev is not None and prev != idx and (prev, idx) not in seen_pairs:
+                pair = f"{segs[prev]['seg']} ↔ {seg['seg']}"
+                seen_pairs.add((prev, idx))
+                issues.append((
+                    pair,
+                    f"完整长句在两段重复分配:「{cl.strip()[:28]}」",
+                    "核对原片语流时间窗,确保每句台词全片只分配一次",
+                ))
+            elif prev is None:
+                clause_owner[nc] = idx
+    return issues
 
 
 def main():
@@ -570,6 +646,14 @@ def main():
             print(f"    ✗ {r['name']}  — {why}")
             print(f"      修:{r['fix']}")
             print(f"      (这条是被这次教的:{r['why']})")
+        print()
+    cross_issues = check_cross_segment(segs)
+    if cross_issues:
+        total += len(cross_issues)
+        print("  【跨段台词校验】")
+        for pair, why, fix in cross_issues:
+            print(f"    ✗ 跨段台词复读 ({pair}) — {why}")
+            print(f"      修:{fix}")
         print()
     if total == 0 and not _miss:
         print("  ✓ 全部通过,没有缺席的约束")

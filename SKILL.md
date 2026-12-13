@@ -31,7 +31,8 @@ updated: 2026-12-10
 
 ### 1. 环境体检（先确认通道通再干活）
 ```bash
-python3 <engine>/doctor.py
+python3 <engine>/doctor.py            # 快速体检（连通与凭证）
+python3 <engine>/doctor.py --av-probe # 可选：合成 4 秒音画探针片，实测反推引擎短闪切与音频感知
 ```
 检查核心四项：`ffmpeg`、豆包反推（Seed 2.1 Pro 探针）、豆包 ASR（台词真值）、视频生成腿（默认 **LibTV**，即梦 CLI 作备腿）。
 
@@ -60,7 +61,7 @@ python3 <engine>/needed_assets.py run/shotlist.json
 ```
 - 按清单准备干净产品图（原片出现的所有形态都要有，如礼盒/内袋/裸品/剖面）并登记进 `run/assets.json`（或通过 `assets_lib.py` 引用 `@host:` / `@product:`）。
 - **人物肖像合规铁律**：复刻他人视频时，人物锚图必须新生成（推荐直接在 LibTV 画布生成并审图），绝不截取原片真人人脸。
-- **场景一致性**：在 LibTV 画布先出无人空场景板并审定，避免逐镜描述打架。
+- **首帧重绘与场景去重**：在 LibTV 画布基于原片截帧生成独立首帧或无人空场景板时，遵循 [首帧重绘与去重守则](references/firstframe_guide.md)（保景别/自然朝向不强行扭头补脸、主品保真+非商品强反差重拍且不降商业质感、参考图剥离棚拍光与杂物、全景定锚但同场景≠同机位、光色相容预检）。
 
 ### Step 3 · 分段规划与提示词检查
 ```bash
@@ -70,8 +71,8 @@ python3 <engine>/director.py run/segments.json
 - 产出 `run/segments.json`、`run/segments.shotlist.json`（超长镜自动拆子段）和人审稿 `run/segments.md`。
 - **现代经验（重要）**：
   - 优先采用**「分镜表独立首帧 + 整句切段」**，避免长片连续 3～4 段尾帧接力（容易逐段累积画面/脸部变脏）。
-  - 口播段尽量按完整句子切分，不从半句话中间硬截。
-  - 写 Seedance 提示词时遵循「按镜头写动作和台词、不机械排秒数」，避免木偶感。
+  - 口播段尽量按完整句子切分，不从半句话中间硬截；跨段台词只分配一次，由 `director.py` 机械查重。
+  - 写 Seedance 提示词时遵循「按镜头写力学级动作和台词、不机械排秒数」，写清物品持有归属与交接，删掉空泛评价词（自然/真实/生动）后仍应能照着拍出原画面；纯净画面约束只在段落顶部统一声明一次，避免逐镜重复堆砌禁令。
 
 ### Step 4 · 多模型生成（LibTV 为主力）
 ```bash
@@ -111,7 +112,7 @@ python3 <engine>/deliver.py run/segments.json run/clips --mode draft   # 生成�
 | 路径 | 职责 |
 |---|---|
 | `seed_reverse.py` / `asr_volc.py` / `shotlist.py` / `dualtext.py` | 反推与豆包 ASR 真值对齐 |
-| `needed_assets.py` / `assets_lib.py` | 资产清单与资产库引用解析 |
+| `needed_assets.py` / `assets_lib.py` / `references/firstframe_guide.md` | 资产清单、资产库引用与画布首帧重绘守则 |
 | `plan_segments.py` / `director.py` | 分段规划与提示词约束检查 |
 | `libtv_gen.py` / `gen_segments.py` / `run_state.py` | LibTV 多模型生成与断点续跑账本 |
 | `assemble.py` / `deliver.py` / `export_subs.py` / `judge.py` | 装配、字幕、剪映草稿交付与评委 |
