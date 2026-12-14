@@ -1,4 +1,4 @@
-# DESIGN — `daihuo-fanpai` v3.0 架构与数据契约
+# DESIGN — `daihuo-fanpai` v3.1 架构与数据契约
 
 > 给**二次开发或接手维护本 skill 的开发者 / Agent** 看。[SKILL.md](SKILL.md) 说明怎么用，本文说明为什么这么设计、模块间 JSON 契约，以及如何安全替换引擎组件。
 
@@ -13,38 +13,38 @@
 
 ---
 
-## 2. v3.0 数据流
+## 2. v3.1 数据流
 
 ```text
-目标视频 ──seed_reverse.py (+ asr_volc.py)──▶ shotlist.json
-                                                    │
-    ┌───────────────────────────────────────────────┤
-    ▼                                               ▼
-needed_assets.py (+ LibTV 画布审图)                plan_segments.py
-    │ (人设图、无人场景板、全形态产品图)                │ (硬切+整句分段)
-    ▼                                               ▼
-assets.json ────────────────────────────────▶ segments.json (+ segments.md 人审)
-                                                    │  [B模式: localize_*.py 改写 dialogue]
-                                                    ▼
-                                              director.py (提示词约束闸)
-                                                    │
-                                                    ▼
-                                        gen_segments.py + libtv_gen.py (+ run_state.py)
-                                                    │ (LibTV: Seedance 2.5 / Flash / Kling 4.0 / MAGI-2)
-                                                    ▼
-                                               clips/S*.mp4
-                                                    │
-                                                    ▼
-                                        assemble.py (+ huantou/tighten.py)
-                                                    │
-                                                    ▼
-                                            成片/FULL.mp4 (中性主档：无字幕无BGM)
-                                                    │
-                                                    ▼
-                                              deliver.py
-                                       ┌────────────┴────────────┐
-                                       ▼                         ▼
-                                  剪映草稿(五轨)            烧字幕成片 MP4
+目标视频 ──┬─ ≤60s 带货/口播: seed_reverse.py (+ asr_volc.py) ──┐
+          └─ ≥90s 剧情带货:   juben-fantui → juben_bridge.py  ──┴─▶ shotlist.json
+                                                                         │
+    ┌────────────────────────────────────────────────────────────────────┤
+    ▼                                                                    ▼
+needed_assets.py (+ LibTV 画布审图/三视图)                           plan_segments.py
+    │ (人设三视图、无人场景板、全形态产品图、干声音色锚点)                  │ (硬切+整句分段)
+    ▼                                                                    ▼
+assets.json ───────────────────────────────────────────────────────▶ segments.json (+ segments.md 人审)
+                                                                         │  [B模式: localize_*.py 改写 dialogue]
+                                                                         ▼
+                                                                   director.py (提示词约束闸)
+                                                                         │
+                                                                         ▼
+                                                             gen_segments.py + libtv_gen.py (+ run_state.py)
+                                                                         │ (LibTV: HappyWan / MAGI-2 / Seedance 2.5 / Flash / Kling 4.0)
+                                                                         ▼
+                                                                    clips/S*.mp4
+                                                                         │
+                                                                         ▼
+                                                                   assemble.py (口播可选 tighten.py GAPMAX=0.45; 剧情默认保动作原节奏)
+                                                                         │
+                                                                         ▼
+                                                                 成片/FULL.mp4 (中性主档：无字幕无BGM)
+                                                                         │
+                                                       ┌─────────────────┴─────────────────┐
+                                                       ▼                                   ▼
+                                                 deliver.py                          cinema_edit.py
+                                               剪映草稿(五轨)                 无框字效 + 双段闪避BGM 成品/净声版
 ```
 
 ---
@@ -103,8 +103,9 @@ assets.json ──────────────────────�
 [{
   "seg": "S1",
   "type": "mm|i2v|t2v",
-  "leg": "libtv_flash|libtv25|libtv|kling4|magi2|jimeng",
+  "leg": "happywan|magi2|libtv_flash|libtv25|libtv|kling4|jimeng",
   "images": ["主播图", "产品图"],
+  "audios": ["可选：多角色干声音色锚点 wav"],
   "anchor": "单图参考路径",
   "prompt": "完整生成提示词",
   "dialogue": "该段连续台词",

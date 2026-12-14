@@ -1,9 +1,9 @@
 <p align="center"><img src="cover.png" width="760" alt="daihuo-fanpai"></p>
 <p align="center"><b>中文</b> · <a href="README.en.md">English</a></p>
 
-# daihuo-fanpai · 爆款带货短视频复刻 Skill (v3.0)
+# daihuo-fanpai · 爆款带货短视频复刻 Skill (v3.1)
 
-反推爆款带货短视频 → 迁移到你的产品与人设 → 现代多模态视频模型（Seedance 2.5 / Flash / Kling 4.0 / MAGI-2）生成 → 去停顿装配 → **交付剪映草稿或成片**。
+反推爆款带货短视频 → 迁移到你的产品与人设 → 现代多模态视频模型（**HappyWan / MAGI-2 / Seedance 2.5 / Flash / Kling 4.0**）并发生成 → **一键直出成品 MP4 或交付剪映草稿**。
 
 这是一个面向 **AI Coding Agent**（Claude Code / Antigravity / Codex / Kimi Code 等）设计的视频复刻工作流引擎。每一步只通过可读的 JSON / Markdown 文件交接，随时可审可改、可断点续跑。
 
@@ -58,10 +58,12 @@
    → 一键生成剪映草稿（五轨就位打开即剪）或烧字幕成片
 ```
 
-> **近期实战沉淀的三条核心经验**：
-> 1. **分镜表独立首帧 > 长片尾帧接力**：连续 3～4 段尾帧接力极易导致人物和画面逐段变脏，拆段独立首帧 + 并行生成更稳。
-> 2. **整句切段**：切分口播段尽量按完整句子落地，不从半句话中间硬截。
-> 3. **成本可控**：Seedance 系列默认最高 **720p、9:16**；`MAGI-2` 原生 1080p 且单价更低，适合低成本试跑。
+> **近期实战沉淀的五条核心经验（v3.1 新增剧情带货闭环）**：
+> 1. **双轨反推不强拧**：≤60s 带货/口播走 `seed_reverse.py` 抠细节；≥90s 多角色剧情带货走独立 `juben-fantui`（`--target 35 --overlap 4`）+ `juben_bridge.py` 桥接。
+> 2. **三视图定妆 + 独立首帧 > 尾帧接力**：主角出 3K 16:9 三视图定妆表，拆段独立首帧并行（LibTV 豪华 VIP 可开 5–6 并发提速一倍）。
+> 3. **整句切段 + 双干声锁音色**：切分按完整句子落地；`HappyWan`（14.4 积分/秒，720P）挂 `seg["audios"]` 多角色干声并显式禁 BGM，演技与台词还原度极高；`MAGI-2`（12 积分/秒，1080p）适合低成本试跑。
+> 4. **口播去停顿 vs 剧情保节奏**：口播用 `GAPMAX=0.45` 去死停顿；剧情喜剧片保留动作间隙不盲切（防误删喜剧动作梗）。
+> 5. **免进剪映直出**：`cinema_edit.py` 支持电影级无框通透卖点大字 + 双段自动闪避配乐，同步产出含配乐版与无 BGM 净声版。
 
 ---
 
@@ -115,10 +117,10 @@ python3 /path/to/daihuo-fanpai/deliver.py segments.json clips --mode draft
 | 模块 | 关键脚本 | 作用 |
 |---|---|---|
 | **入口与配置** | `doctor.py` · `config.py` · `project.py` | 环境体检（含 `--av-probe` 音画感知探针）、多通道路由、项目目录写入守卫 |
-| **反推核心** | `seed_reverse.py` · `asr_volc.py` · `ff_slot.py` · `shotlist.py` · `dualtext.py` | 高帧率视频反推、豆包 ASR 融合、GPU/CPU 槽位调度 |
+| **反推核心** | `seed_reverse.py` · `juben_bridge.py` · `asr_volc.py` · `ff_slot.py` · `shotlist.py` · `dualtext.py` | 双轨反推（高帧率细反推 + 长剧情 `juben-fantui` 桥接）、豆包 ASR 融合 |
 | **资产与规划** | `needed_assets.py` · `assets_lib.py` · `plan_segments.py` · `director.py` | 产品清单、画布首帧重绘守则（`references/firstframe_guide.md`）、分段规划与约束检查 |
-| **生成与续跑** | `libtv_gen.py` · `gen_segments.py` · `run_state.py` | LibTV 多模型统一后端、并发提交、账本断点续跑 |
-| **装配与交付** | `assemble.py` · `deliver.py` · `export_subs.py` · `judge.py` · `huantou/tighten.py` | 拼接、去死停顿（`GAPMAX=0.45`）、剪映草稿与评委 |
+| **生成与续跑** | `libtv_gen.py` · `gen_segments.py` · `run_state.py` | LibTV 多模型统一后端（含 HappyWan 多音色锁声 / MAGI-2）、并发提交、账本断点续跑 |
+| **装配与交付** | `assemble.py` · `cinema_edit.py` · `deliver.py` · `export_subs.py` · `judge.py` · `huantou/tighten.py` | 中性母带装配、口播去停顿（`GAPMAX=0.45`）、免进剪映剧情直出（无框字效+双段闪避配乐）、五轨剪映草稿与评委 |
 | **B / C / D 扩展** | `localize_*.py` · `cards/` · `huantou/` | 跨类目台词迁移、例文卡模板直生、千川换头测试 |
 
 > 完整数据契约与二次开发指南见 [DESIGN.md](DESIGN.md)，Agent 指令入口见 [SKILL.md](SKILL.md)。

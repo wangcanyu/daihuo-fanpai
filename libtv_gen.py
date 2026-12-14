@@ -37,6 +37,7 @@ DEFAULT_MODELS = {
     "libtv_flash": "Seedance 2.5 Flash",
     "kling4": "Kling 4.0",
     "magi2": "MAGI-2",
+    "happywan": "HappyWan",
 }
 MODEL_ENV = {
     "libtv": "DAIHUO_LIBTV_MODEL",
@@ -44,14 +45,16 @@ MODEL_ENV = {
     "libtv_flash": "DAIHUO_LIBTV_FLASH_MODEL",
     "kling4": "DAIHUO_KLING4_MODEL",
     "magi2": "DAIHUO_MAGI2_MODEL",
+    "happywan": "DAIHUO_HAPPYWAN_MODEL",
 }
-MAX_DUR = {"libtv": 15, "libtv25": 30, "libtv_flash": 15, "kling4": 30, "magi2": 30}
+MAX_DUR = {"libtv": 15, "libtv25": 30, "libtv_flash": 15, "kling4": 30, "magi2": 30, "happywan": 45}
 ALLOWED_RES = {
     "libtv": ("480p", "720p"),
     "libtv25": ("480p", "720p"),
     "libtv_flash": ("480p", "720p"),
     "kling4": ("480p", "720p"),
     "magi2": ("720p", "1080p"),
+    "happywan": ("480p", "720p", "480P", "720P"),
 }
 _lock = threading.Lock()          # 画布创建、素材查重、上传都要串行:并发会传出重名节点
 _nodes = {}                       # 画布 uuid -> 已知节点名
@@ -138,9 +141,11 @@ class Leg:
     def _node(self, mode, refs, prompt, duration, resolution, ratio, sound):
         allowed = ALLOWED_RES.get(self.leg, ("480p", "720p"))
         if self.leg == "magi2" and resolution == "720p":
-            resolution = "1080p"  # MAGI-2 仅 1080p 且单价低于 Seedance 720p
+            resolution = "1080p"  # MAGI-2 仅 1080p 且单价(12积分/秒)低于 Seedance 720p
         if resolution not in allowed:
             raise ValueError(f"LibTV {self.leg} 仅放行 {allowed},收到 {resolution}")
+        if self.leg == "happywan":
+            resolution = resolution.upper()  # HappyWan CLI 要求大写 720P/480P
         d = int(round(float(duration)))
         if d > MAX_DUR[self.leg]:
             raise ValueError(f"{self.model} 单段上限 {MAX_DUR[self.leg]} 秒,收到 {d}")
@@ -159,12 +164,18 @@ class Leg:
         ref = _ref(project(), image_path, "image")
         return self._node("mixed2video", [ref], _bind(prompt, [ref]), duration, resolution, ratio, False)
 
-    def submit_mm(self, image_paths, audio_path, prompt, duration=5, resolution="720p", ratio="9:16", videos=()):
-        """多图 + 可选音频 + 可选参考视频。audio_path=None 且提示词里写了台词 = 音画同出。"""
+    def submit_mm(self, image_paths, audio_path, prompt, duration=5, resolution="720p", ratio="9:16", videos=(), audios=()):
+        """多图 + 可选单/多音频(双角色音色锚点) + 可选参考视频。audio_path=None 且提示词里写了台词 = 音画同出。"""
         proj = project()
         imgs = [_ref(proj, p, "image") for p in image_paths]
         vids = [_ref(proj, p, "video") for p in videos]
-        aud = [_ref(proj, audio_path, "audio")] if audio_path else []
+        aud_list = list(audios or ())
+        if audio_path:
+            if isinstance(audio_path, (list, tuple)):
+                aud_list = list(audio_path) + aud_list
+            else:
+                aud_list = [audio_path] + aud_list
+        aud = [_ref(proj, p, "audio") for p in aud_list if p]
         refs = imgs + vids + aud
         return self._node("mixed2video", refs, _bind(prompt, refs), duration, resolution, ratio, True)
 

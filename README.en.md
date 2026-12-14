@@ -1,9 +1,9 @@
 <p align="center"><img src="cover.png" width="760" alt="daihuo-fanpai"></p>
 <p align="center"><a href="README.md">中文</a> · <b>English</b></p>
 
-# daihuo-fanpai · Viral E-commerce Short-Video Replication Skill (v3.0)
+# daihuo-fanpai · Viral E-commerce Short-Video Replication Skill (v3.1)
 
-Reverse-engineer viral e-commerce short videos → migrate structure to your own product & persona → regenerate shots with modern multimodal video models (**Seedance 2.5 / Flash / Kling 4.0 / MAGI-2**) → remove dead pauses → **deliver a ready-to-edit JianYing (CapCut CN) draft or final MP4**.
+Reverse-engineer viral e-commerce short videos → migrate structure to your own product & persona → regenerate shots with modern multimodal video models (**HappyWan / MAGI-2 / Seedance 2.5 / Flash / Kling 4.0**) → **deliver a ready-to-publish MP4 or JianYing (CapCut CN) draft**.
 
 Built as a modular, **AI Agent-driven** pipeline (for Claude Code, Antigravity, Codex, Kimi Code, etc.) where every stage exchanges clean, human-reviewable JSON/Markdown artifacts.
 
@@ -18,7 +18,8 @@ Video models evolve rapidly, and workarounds built for last-generation limitatio
 - **Removed 70+ obsolete/redundant files**: retired local CosyVoice TTS, SeedVC voice conversion, SyncNet lip-sync offset checks, word-level grid QC, Kimi K3 dual reverse, legacy H3 mixed-leg prompt machinery, local web review board (replaced directly by LibTV canvas), and deprecated provider wrappers. Root `.py` files dropped from **77 → 21 core scripts** (with Mode C card tools neatly grouped under `cards/`).
 - **91% slimmer `SKILL.md`**: trimmed from 85.7 KB down to 7.3 KB so agents load rules cleanly without burning context.
 - **Stronger core reverse-engineering**: centered on **Volcano Seed 2.1 Pro adaptive high-FPS video analysis + Doubao ASR ground-truth alignment** (pluggable for future engines such as Gemini).
-- **Modern multi-model generation via LibTV**: unified backend (`libtv_gen.py`) supporting **Seedance 2.5 Flash, Seedance 2.5, Kling 4.0, and MAGI-2**, with Jimeng CLI kept as an optional fallback.
+- **Modern multi-model generation via LibTV**: unified backend (`libtv_gen.py`) supporting **HappyWan (720P with multi-audio voice anchors), MAGI-2 (1080p budget tier), Seedance 2.5 Flash, Seedance 2.5, and Kling 4.0**, with Jimeng CLI kept as an optional fallback.
+- **v3.1 Long-Form Drama & Direct Cinema Edit**: optional `juben_bridge.py` bridges ≥90s narrative e-commerce dramas from external `juben-fantui`, and `cinema_edit.py` delivers ready-to-publish MP4s with frameless editorial typography and sidechain-ducked dual-act BGM (preserving physical-comedy beats by default).
 
 ---
 

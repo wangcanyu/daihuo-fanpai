@@ -1,14 +1,14 @@
 ---
 name: daihuo-fanpai
-description: 复刻/仿拍爆款带货短视频（v3.0 精简现代版）—— 核心壁垒是高帧率视频反推与结构迁移：Seed 2.1 Pro 反推分镜 + 豆包 ASR 校准台词 → 资产规划与质检 → 现代多模态视频模型（LibTV：Seedance 2.5 / 2.5 Flash / Kling 4.0 / MAGI-2）生成 → 去停顿装配与剪映草稿交付。支持 A忠实复刻 / B跨类目迁移 / C模板直生 / D换头测试。
-tags: [复刻, 仿拍, 带货视频, 短视频, seedance, libtv, 反推, 千川, 剪映草稿]
-version: 3.0
+description: 复刻/仿拍爆款带货短视频（v3.1 精简现代版）—— 双轨反推（≤60s 用 Seed 2.1 Pro 高帧率精扣细节 + 豆包 ASR；≥90s 长剧情路由外部 juben-fantui 桥接）→ 资产规划与质检 → 现代多模态视频模型（LibTV：Seedance 2.5 / Flash / Kling 4.0 / HappyWan / MAGI-2）并发生成 → 剪映草稿或剧情直出精剪交付。支持 A忠实复刻 / B跨类目迁移 / C模板直生 / D换头测试。
+tags: [复刻, 仿拍, 带货视频, 短视频, seedance, happywan, libtv, 反推, 千川, 剪映草稿]
+version: 3.1
 status: verified
 created: 2026-07-01
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 
-# 带货短视频复刻 (`daihuo-fanpai` v3.0)
+# 带货短视频复刻 (`daihuo-fanpai` v3.1)
 
 > **核心理念**：视频复刻真正拉开差距的不是单一模型，而是**高保真反推 + 资产锚定 + 少摩擦的现代生成管线**。v3.0 彻底移除了旧时代的补丁包袱（本地 CosyVoice/SeedVC/SyncNet/K3 双反推/H3 混拼/小云雀/深度图参考），聚焦「反推 → 规划 → 现代多模型音画同出 → 装配交付」。
 
@@ -46,13 +46,19 @@ python3 <engine>/project.py init "目标视频.mp4"
 
 ## 三、现代主干管线（A 模式）
 
-### Step 1 · 高精度反推（核心壁垒）
-```bash
-python3 <engine>/seed_reverse.py <target.mp4> --out run/shotlist.json
-```
-- **自适应高帧率**：≤30s 按 4fps、≤90s 按 2fps 采样，保证动作阶段、姿态、微表情、镜头硬切不丢失。
-- **台词真值**：优先走豆包 ASR（`asr_volc.py`），Seed 负责把台词精确对齐到每个镜头；无人声的花字只进 `onscreen_text`。
-- **切点复核**：若输出 `[闸②][存疑]`，人工看 `run/_cut_audit/` 对照图，剔除假切点后 `--cuts` 重跑。
+### Step 1 · 双轨反推（按片长与题材分流）
+- **≤60s 常规带货 / 口播 / 强产品细节片**（默认主力）：
+  ```bash
+  python3 <engine>/seed_reverse.py <target.mp4> --out run/shotlist.json
+  ```
+  - **自适应高帧率**：≤30s 按 4fps、≤90s 按 2fps 采样，保证动作阶段、姿态、微表情、镜头硬切不丢失。
+  - **台词真值**：优先走豆包 ASR（`asr_volc.py`），Seed 负责把台词精确对齐到每个镜头；无人声的花字只进 `onscreen_text`。
+  - **切点复核**：若输出 `[闸②][存疑]`，人工看 `run/_cut_audit/` 对照图，剔除假切点后 `--cuts` 重跑。
+- **≥90s 剧情带货 / 奇幻短剧 / 多角色对话片**（松耦合路由外部 `juben-fantui`）：
+  ```bash
+  python3 <engine>/juben_bridge.py --video <target.mp4> --workdir run/juben_work --out run/shotlist.json
+  ```
+  - 内部调用独立 skill `juben-fantui`（强制 `--target 35 --overlap 4`，防 `turbo` 单段过长偷懒）出“场-镜-台词”标准 `script.json`，自动剔除片尾平台标识场并 100% 保留台词映射到 `shotlist.json`，避免 `seed_reverse.py` 在长剧情里产出 10 万字冗余与单次上下文溢出的问题。
 - *(扩展位：后续可接入 Gemini 4 作为可选反推引擎，当前以 Seed 2.1 Pro 为稳定主干。)*
 
 ### Step 2 · 缺图清单与资产准备
@@ -60,7 +66,7 @@ python3 <engine>/seed_reverse.py <target.mp4> --out run/shotlist.json
 python3 <engine>/needed_assets.py run/shotlist.json
 ```
 - 按清单准备干净产品图（原片出现的所有形态都要有，如礼盒/内袋/裸品/剖面）并登记进 `run/assets.json`（或通过 `assets_lib.py` 引用 `@host:` / `@product:`）。
-- **人物肖像合规铁律**：复刻他人视频时，人物锚图必须新生成（推荐直接在 LibTV 画布生成并审图），绝不截取原片真人人脸。
+- **人物肖像合规与多角色三视图**：复刻他人视频时，人物锚图必须新生成（推荐直接在 LibTV 画布生成并审图），绝不截取原片真人人脸。多角色剧情带货片优先为每位主角出 **3K 16:9 三视图定妆表（正/侧/背）** + 无人空场景板，横转竖/跨镜脸型服装一致性显著提升。
 - **首帧重绘与场景去重**：在 LibTV 画布基于原片截帧生成独立首帧或无人空场景板时，遵循 [首帧重绘与去重守则](references/firstframe_guide.md)（保景别/自然朝向不强行扭头补脸、主品保真+非商品强反差重拍且不降商业质感、参考图剥离棚拍光与杂物、全景定锚但同场景≠同机位、光色相容预检）。
 
 ### Step 3 · 分段规划与提示词检查
@@ -80,21 +86,30 @@ python3 <engine>/gen_segments.py run/segments.json --clips run/clips \
   --mm-backend libtv_flash --i2v-backend libtv_flash --concurrency 3
 ```
 支持的现代后端（通过 `libtv_gen.py` 统一调度，自带断点续跑与 `run_state.py` 账本防重复扣分）：
-- `libtv_flash`：**Seedance 2.5 Flash**（主力性价比档，720p，最长 15s）
-- `libtv25`：**Seedance 2.5**（复杂动作/长段，720p，最长 30s）
+- `happywan`：**HappyWan**（**剧情带货实测主力，14.4 积分/秒，720P 含音轨，最长 45s**；特写演技与情绪张力强，支持 `seg["audios"]` 多角色干声锚点锁音色；提示词用 `「 」` 包台词、`{ }` 包音效，且**必须显式写「严禁生成任何背景音乐/BGM」**防漏出底噪配乐）
+- `magi2`：**MAGI-2**（仅 1080p，**12 积分/秒**，单价最低、场景切镜严格，适合低成本试跑）
+- `libtv_flash`：**Seedance 2.5 Flash**（常规带货性价比档，720p，最长 15s）
+- `libtv25`：**Seedance 2.5**（复杂动作/长段，720p，最长 30s，约 46 积分/秒）
 - `libtv`：**Seedance 2.0 VIP**（720p，最长 15s）
 - `kling4`：**Kling 4.0**（口播/微表情活人感强，最长 30s）
-- `magi2`：**MAGI-2**（仅 1080p，但积分单价低于 Seedance 720p，适合低成本试跑）
 - `jimeng`：即梦 CLI（可选备腿，并发=1）
 
-> **费用红线**：Seedance 系列统一最高 **720p、9:16**（1080p 太贵）；涉及真金白银/积分提交前先给用户报总时长和档位。
+> **费用与提速红线**：Seedance / HappyWan 统一最高 **720p、9:16**（1080p 仅放行单价更低的 MAGI-2）；提交前先给用户报总时长和估算积分。长剧情片（8–15 段）在 LibTV 豪华 VIP 下建议开 `--concurrency 5`～`6`（可将总等待时间压半）。
 
-### Step 5 · 装配、去停顿与交付
+### Step 5 · 装配、剪辑分流与交付
 ```bash
 python3 <engine>/assemble.py run/segments.json run/clips --out run/成片/FULL.mp4
-python3 <engine>/deliver.py run/segments.json run/clips --mode draft   # 生成剪映草稿（或 --mode final 出成片）
+# 方式 A：交付五轨剪映草稿（继续人工精剪）
+python3 <engine>/deliver.py run/segments.json run/clips --mode draft
+# 方式 B：免进剪映一键直出成品（无框电影级卖点大字 + 双段自动闪避配乐 + 同步出无 BGM 净声版）
+python3 <engine>/cinema_edit.py run/成片/FULL.mp4 --out run/成片/成品.mp4 \
+  --callouts run/callouts.json --bgm act1.m4a --bgm2 act2.flac --bgm-split 89.8
 ```
-- 口播成片去死停顿统一使用 `GAPMAX=0.45`（`huantou/tighten.py`）；空间与人脸微表情交由用户肉眼终审（或用 `judge.py` 做双片对比打分）。
+- **口播片 vs 剧情喜剧片剪辑分流（实操铁律）**：
+  - **口播带货片**：去死停顿统一使用 `GAPMAX=0.45`（`huantou/tighten.py` 或 `cinema_edit.py --tighten`）。
+  - **剧情喜剧片**：**默认保留完整原节奏、不做盲目静音裁切**（纯动作喜剧间隙如物体砸头、传送穿越、闻香特写都会被语音停顿算法误切）。
+  - **卖点花字美学**：使用 `cinema_edit.py` 的**无框通透电影大字**（纯白/香槟金 + 柔和暗投影，绝不压违和的黑底实心矩形框），只在核心转化帧点缀并显式指定 `y` 坐标避开人脸。
+- 空间与人脸微表情交由用户肉眼终审（或用 `judge.py` 做双片对比打分）。
 
 ---
 
@@ -111,11 +126,11 @@ python3 <engine>/deliver.py run/segments.json run/clips --mode draft   # 生成�
 
 | 路径 | 职责 |
 |---|---|
-| `seed_reverse.py` / `asr_volc.py` / `shotlist.py` / `dualtext.py` | 反推与豆包 ASR 真值对齐 |
+| `seed_reverse.py` / `juben_bridge.py` / `asr_volc.py` / `shotlist.py` / `dualtext.py` | 双轨反推（高帧率细反推 + 长剧情 `juben-fantui` 桥接）与豆包 ASR 真值对齐 |
 | `needed_assets.py` / `assets_lib.py` / `references/firstframe_guide.md` | 资产清单、资产库引用与画布首帧重绘守则 |
 | `plan_segments.py` / `director.py` | 分段规划与提示词约束检查 |
-| `libtv_gen.py` / `gen_segments.py` / `run_state.py` | LibTV 多模型生成与断点续跑账本 |
-| `assemble.py` / `deliver.py` / `export_subs.py` / `judge.py` | 装配、字幕、剪映草稿交付与评委 |
+| `libtv_gen.py` / `gen_segments.py` / `run_state.py` | LibTV 多模型生成（含 HappyWan 多音色锁声 / MAGI-2）与断点续跑账本 |
+| `assemble.py` / `cinema_edit.py` / `deliver.py` / `export_subs.py` / `judge.py` | 装配、剧情直出精剪（无框字效+闪避配乐）、剪映草稿交付与评委 |
 | `localize_seed.py` / `localize_apply.py` | B 模式跨类目台词迁移 |
 | `cards/` | C 模式例文卡库与模板直生（`cards/c_gen.py` 等） |
 | `huantou/` | D 模式换头测试与 `tighten.py` 去停顿 |

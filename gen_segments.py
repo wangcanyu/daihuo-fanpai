@@ -230,7 +230,7 @@ def _i2v_anchor(seg):
     return a
 
 
-LIBTV_LEGS = ("libtv", "libtv25", "libtv_flash", "kling4", "magi2")
+LIBTV_LEGS = ("libtv", "libtv25", "libtv_flash", "kling4", "magi2", "happywan")
 
 
 def _load_backend(name):
@@ -245,11 +245,15 @@ ALT_MULTI_IMAGE = LIBTV_LEGS
 
 
 def _vref(seg, use_name):
-    if not seg.get("video_ref"):
-        return {}
-    if use_name in ALT_VIDEO_REF:
-        return {"videos": [seg["video_ref"]]}
-    raise ValueError(f"{seg['seg']}: 挂了参考视频,但 {use_name} 腿不支持")
+    kw = {}
+    if seg.get("video_ref"):
+        if use_name in ALT_VIDEO_REF:
+            kw["videos"] = [seg["video_ref"]]
+        else:
+            raise ValueError(f"{seg['seg']}: 挂了参考视频,但 {use_name} 腿不支持")
+    if seg.get("audios") and use_name in LIBTV_LEGS:
+        kw["audios"] = seg["audios"]
+    return kw
 
 
 def _gen_alt(seg, use, use_name, clips_dir, audio_dir, res="720p"):
@@ -259,11 +263,9 @@ def _gen_alt(seg, use, use_name, clips_dir, audio_dir, res="720p"):
     print(f"[{name}] {tag} {seg['duration']}s [{use_name}] 提交中", flush=True)
     try:
         if seg.get("talking"):
-            # ★talking(音画同出)段:mmh3 腿,不给音频(reference_audio 缺位,
-            #   台词已写进 prompt 让 H3 自己开口);fit_duration_to_audio 跳过——没有 wav,
-            #   时长改按台词字数估(fit_duration_talking)。
+            # ★talking(音画同出)段:不给驱动配音,但允许挂 seg["audios"] 多角色音色锚点(如 HappyWan)
             fit_duration_talking(seg)
-            tid = use.submit_mm(seg["images"], None, seg["prompt"],
+            tid = use.submit_mm(seg["images"], None, seg["prompt"], **_vref(seg, use_name),
                                 duration=seg["duration"], resolution=res, ratio="9:16")
         elif seg["type"] == "mm":
             fit_duration_to_audio(seg, audio_dir)
@@ -309,6 +311,7 @@ LEG_DISPATCH = {
     "libtv_flash": ("libtv_flash", None),
     "kling4": ("kling4", None),
     "magi2": ("magi2", None),
+    "happywan": ("happywan", None),
     "jimeng": (None, "seedance2.0_vip"),
     "jimeng25": (None, "seedance2.5"),
 }
@@ -405,9 +408,9 @@ def run(plan_path, clips_dir, audio_dir, only, dry, i2v_backend="libtv_flash", m
                 print(f"  [dry-run] {use_name} {seg['type']}"); continue
             try:
                 if seg.get("talking"):
-                    # ★talking(音画同出)段:mmh3 腿,不给音频;时长按台词字数估(同 _gen_alt)
+                    # ★talking(音画同出)段:不给驱动配音,允许挂 seg["audios"] 音色锚点
                     fit_duration_talking(seg)
-                    tid = use.submit_mm(seg["images"], None, seg["prompt"],
+                    tid = use.submit_mm(seg["images"], None, seg["prompt"], **_vref(seg, use_name),
                                         duration=seg["duration"], resolution="720p", ratio="9:16")
                 elif seg["type"] == "mm":
                     fit_duration_to_audio(seg, audio_dir)
@@ -479,7 +482,7 @@ if __name__ == "__main__":
     ap.add_argument("--clips", default="./clips")
     ap.add_argument("--audio-dir", default=None)
     ap.add_argument("--only", default=None, help="逗号分隔段名,如 S1,S3")
-    _BACKENDS = ["libtv_flash", "libtv25", "libtv", "kling4", "magi2", "jimeng"]
+    _BACKENDS = ["libtv_flash", "libtv25", "libtv", "kling4", "magi2", "happywan", "jimeng"]
     ap.add_argument("--i2v-backend", choices=_BACKENDS, default="libtv_flash",
                     help="纯画面段后端(默认 libtv_flash = Seedance 2.5 Flash)")
     ap.add_argument("--mm-backend", choices=_BACKENDS, default="libtv_flash",
