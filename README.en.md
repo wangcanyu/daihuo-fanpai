@@ -1,11 +1,11 @@
 <p align="center"><img src="cover.png" width="760" alt="daihuo-fanpai"></p>
 <p align="center"><a href="README.md">中文</a> · <b>English</b></p>
 
-# daihuo-fanpai · Viral E-commerce Short-Video Replication Skill (v3.1)
+# daihuo-fanpai · AI Short-Drama & E-Commerce Video Replication Pipeline (v3.2)
 
-Reverse-engineer viral e-commerce short videos → migrate structure to your own product & persona → regenerate shots with modern multimodal video models (**HappyWan / MAGI-2 / Seedance 2.5 / Flash / Kling 4.0**) → **deliver a ready-to-publish MP4 or JianYing (CapCut CN) draft**.
+End-to-end AI video replication and production pipeline covering **15s viral e-commerce clips & hook-swap tests** all the way up to **10-minute multi-character short dramas & personal/family IP narratives**: reverse-engineer structure & pacing → swap in your cast, IP, and product → generate with modern multimodal video models (**HappyWan / MAGI-2 / Seedance 2.5 / Flash / Kling 4.0**) → **deliver ready-to-publish MP4s with source-matched multi-act BGM or JianYing (CapCut CN) drafts**.
 
-Built as a modular, **AI Agent-driven** pipeline (for Claude Code, Antigravity, Codex, Kimi Code, etc.) where every stage exchanges clean, human-reviewable JSON/Markdown artifacts.
+Built as a modular, **AI Agent-driven** pipeline (for Claude Code, Antigravity, Codex, Kimi Code, etc.; package slug kept as `daihuo-fanpai` for backward compatibility) where every stage exchanges clean, human-reviewable JSON/Markdown artifacts.
 
 > **Core insight**: The real edge in AI video replication is **not chasing a single model, but the engineering workflow from high-FPS video reverse-engineering → asset anchoring → faithful prompt hand-off**.
 
@@ -19,7 +19,7 @@ Video models evolve rapidly, and workarounds built for last-generation limitatio
 - **91% slimmer `SKILL.md`**: trimmed from 85.7 KB down to 7.3 KB so agents load rules cleanly without burning context.
 - **Stronger core reverse-engineering**: centered on **Volcano Seed 2.1 Pro adaptive high-FPS video analysis + Doubao ASR ground-truth alignment** (pluggable for future engines such as Gemini).
 - **Modern multi-model generation via LibTV**: unified backend (`libtv_gen.py`) supporting **HappyWan (720P with multi-audio voice anchors), MAGI-2 (1080p budget tier), Seedance 2.5 Flash, Seedance 2.5, and Kling 4.0**, with Jimeng CLI kept as an optional fallback.
-- **v3.1 Long-Form Drama & Direct Cinema Edit**: optional `juben_bridge.py` bridges ≥90s narrative e-commerce dramas from external `juben-fantui`, and `cinema_edit.py` delivers ready-to-publish MP4s with frameless editorial typography and sidechain-ducked dual-act BGM (preserving physical-comedy beats by default).
+- **v3.1–v3.2 Full-Length Short-Drama, Micro-Expression Prompting & Source-Matched Multi-Act BGM**: `juben_bridge.py` bridges ≥90s narrative dramas (verified up to 10-minute / 43-segment family-cast dramas with 100% character anchoring on HappyWan's 50-image + 10-audio schema); `references/performance_guide.md` upgrades close-up emotion, tasting, and conflict prompts with concrete facial muscle signals (1–2 dominant signals/shot) while forbidding bloated meta-tags; and final delivery mirrors source drama BGM arcs via `htdemucs` analysis with sidechain-ducked instrumental tracks + clean static-bold subtitles + no-BGM & JianYing backup drafts.
 
 ---
 

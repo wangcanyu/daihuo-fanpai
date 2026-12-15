@@ -1,14 +1,14 @@
 ---
 name: daihuo-fanpai
-description: 复刻/仿拍爆款带货短视频（v3.1 精简现代版）—— 双轨反推（≤60s 用 Seed 2.1 Pro 高帧率精扣细节 + 豆包 ASR；≥90s 长剧情路由外部 juben-fantui 桥接）→ 资产规划与质检 → 现代多模态视频模型（LibTV：Seedance 2.5 / Flash / Kling 4.0 / HappyWan / MAGI-2）并发生成 → 剪映草稿或剧情直出精剪交付。支持 A忠实复刻 / B跨类目迁移 / C模板直生 / D换头测试。
-tags: [复刻, 仿拍, 带货视频, 短视频, seedance, happywan, libtv, 反推, 千川, 剪映草稿]
-version: 3.1
+description: AI 剧情与带货视频复刻制片管线（v3.2，包名沿用 daihuo-fanpai）—— 覆盖 15s 带货口播/换头测试至 10 分钟多角色连续短剧与个人/家庭 IP 剧情片。双轨反推（≤60s 用 Seed 2.1 Pro 高帧率精扣细节 + 豆包 ASR；≥90s 长剧情路由外部 juben-fantui 桥接）→ 资产规划与微表情表演精修 → 现代多模态视频模型（LibTV：HappyWan 50图+10音 / Seedance 2.5 / Flash / Kling 4.0 / MAGI-2）并发生成 → 原片分幕对位配乐精剪直出或五轨剪映草稿交付。支持 A忠实复刻 / B跨类目迁移 / C模板直生 / D换头测试。
+tags: [复刻, 仿拍, 短剧, 剧情带货, 带货视频, 短视频, 个人IP, seedance, happywan, libtv, 反推, 千川, 剪映草稿]
+version: 3.2
 status: verified
 created: 2026-07-01
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
-# 带货短视频复刻 (`daihuo-fanpai` v3.1)
+# AI 剧情与带货视频复刻制片管线 (`daihuo-fanpai` v3.2)
 
 > **核心理念**：视频复刻真正拉开差距的不是单一模型，而是**高保真反推 + 资产锚定 + 少摩擦的现代生成管线**。v3.0 彻底移除了旧时代的补丁包袱（本地 CosyVoice/SeedVC/SyncNet/K3 双反推/H3 混拼/小云雀/深度图参考），聚焦「反推 → 规划 → 现代多模型音画同出 → 装配交付」。
 
@@ -78,7 +78,9 @@ python3 <engine>/director.py run/segments.json
 - **现代经验（重要）**：
   - 优先采用**「分镜表独立首帧 + 整句切段」**，避免长片连续 3～4 段尾帧接力（容易逐段累积画面/脸部变脏）。
   - 口播段尽量按完整句子切分，不从半句话中间硬截；跨段台词只分配一次，由 `director.py` 机械查重。
-  - 写 Seedance 提示词时遵循「按镜头写力学级动作和台词、不机械排秒数」，写清物品持有归属与交接，删掉空泛评价词（自然/真实/生动）后仍应能照着拍出原画面；纯净画面约束只在段落顶部统一声明一次，避免逐镜重复堆砌禁令。
+  - 写 Seedance / HappyWan 提示词时遵循「按镜头写力学级动作和台词、不机械排秒数」，写清物品持有归属与交接，删掉空泛评价词（自然/真实/生动）后仍应能照着拍出原画面；纯净画面约束只在段落顶部统一声明一次，避免逐镜重复堆砌禁令。
+  - **关键情绪与品尝特写增强**：遇到**情绪特写、冲突对峙、反转破防、品尝试用、3 秒钩子开头或 C/D 模式直生**时，按 [镜头表演与微表情写词守则](references/performance_guide.md) 将抽象情绪词替换为具体五官肌肉信号（单镜限 1–2 个主导信号 + 身体因果配对 + 具象微音效），保持运镜克制且绝不往 prompt 里塞编剧打分标签或长负面清单。
+  - **长剧全员锚图硬闸（防路人幻觉）**：HappyWan 官方支持高达 **50 张参考图 + 10 段干声音色**（切勿套用旧模型 ≤4 图上限）；凡出现在提示词画面中的所有具名角色与服装变体，必须 **100% 挂入 `image_refs` 并机械校验 0 遗漏**，避免模型凭空捏出陌生脸。
 
 ### Step 4 · 多模型生成（LibTV 为主力）
 ```bash
@@ -107,8 +109,8 @@ python3 <engine>/cinema_edit.py run/成片/FULL.mp4 --out run/成片/成品.mp4 
 ```
 - **口播片 vs 剧情喜剧片剪辑分流（实操铁律）**：
   - **口播带货片**：去死停顿统一使用 `GAPMAX=0.45`（`huantou/tighten.py` 或 `cinema_edit.py --tighten`）。
-  - **剧情喜剧片**：**默认保留完整原节奏、不做盲目静音裁切**（纯动作喜剧间隙如物体砸头、传送穿越、闻香特写都会被语音停顿算法误切）。
-  - **卖点花字美学**：使用 `cinema_edit.py` 的**无框通透电影大字**（纯白/香槟金 + 柔和暗投影，绝不压违和的黑底实心矩形框），只在核心转化帧点缀并显式指定 `y` 坐标避开人脸。
+  - **剧情喜剧片**：**默认保留完整原节奏、不做盲目静音裁切**（纯动作喜剧间隙如物体砸头、传送穿越、闻香特写都会被语音停顿算法误切）；**配乐先用 `htdemucs` 拆解原片 BGM 的情绪分幕与静音留白点**，按原片情绪曲线逐幕对位无词纯音乐（人声 `-16 LUFS` / BGM `-30.5 dB` + 轻度对白闪避），同时交付无 BGM 纯净版与分幕剪映备份草稿。
+  - **字幕与卖点花字美学**：短剧优先复刻原片克制风格（大号静态粗体暖黄字 + 粗黑描边，严禁依赖可变字体 VF 防止 libass 退化变细；底部配极小一行平台 AI 合规声明）；仅在有强转化节点需求时使用 `cinema_edit.py` 的**无框通透电影大字**，绝不压黑底实心矩形框或遮挡人脸。
 - 空间与人脸微表情交由用户肉眼终审（或用 `judge.py` 做双片对比打分）。
 
 ---
@@ -128,7 +130,7 @@ python3 <engine>/cinema_edit.py run/成片/FULL.mp4 --out run/成片/成品.mp4 
 |---|---|
 | `seed_reverse.py` / `juben_bridge.py` / `asr_volc.py` / `shotlist.py` / `dualtext.py` | 双轨反推（高帧率细反推 + 长剧情 `juben-fantui` 桥接）与豆包 ASR 真值对齐 |
 | `needed_assets.py` / `assets_lib.py` / `references/firstframe_guide.md` | 资产清单、资产库引用与画布首帧重绘守则 |
-| `plan_segments.py` / `director.py` | 分段规划与提示词约束检查 |
+| `plan_segments.py` / `director.py` / `references/performance_guide.md` | 分段规划、提示词约束检查与关键特写表演微表情写词守则 |
 | `libtv_gen.py` / `gen_segments.py` / `run_state.py` | LibTV 多模型生成（含 HappyWan 多音色锁声 / MAGI-2）与断点续跑账本 |
 | `assemble.py` / `cinema_edit.py` / `deliver.py` / `export_subs.py` / `judge.py` | 装配、剧情直出精剪（无框字效+闪避配乐）、剪映草稿交付与评委 |
 | `localize_seed.py` / `localize_apply.py` | B 模式跨类目台词迁移 |
